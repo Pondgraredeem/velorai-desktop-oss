@@ -64,6 +64,5 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease \
             --title "Velorai Desktop for Windows x64 · $GITHUB_REF_NAME" \
-            --notes "Unsigned Windows beta. Open a workspace, sign in to Velorai, choose a model, review edits and use optional web tools. Model usage can incur charges. Close the app before upgrading. Check the installer against SHA256SUMS.txt. No automatic updates or SignPath signature yet." \
+            --notes "Unsigned Windows beta. Open a workspace, sign in to Velorai, choose a model, review edits and use optional web tools. Model usage can incur charges. Close the app before upgrading. Check the installer against SHA256SUMS.txt. Enable built-in web tools in Setup if desired. No automatic updates or SignPath signature yet. [Code signing policy](https://github.com/Pondgraredeem/velorai-desktop-oss/blob/master/velorai/README.md#code-signing-policy) · [Privacy](https://velorai.lol/privacy)" \
             Velorai-Desktop-Setup-x64.exe SHA256SUMS.txt
-

@@ -2,6 +2,9 @@ using System;
 using System.IO;
 using System.Diagnostics;
 using System.Windows.Forms;
+[assembly: System.Reflection.AssemblyProduct("Velorai Desktop")]
+[assembly: System.Reflection.AssemblyVersion("0.2.3.4")]
+[assembly: System.Reflection.AssemblyFileVersion("0.2.3.4")]
 class Velorai {
  [STAThread] static void Main(){
   try {

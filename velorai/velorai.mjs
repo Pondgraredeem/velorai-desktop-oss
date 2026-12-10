@@ -10,15 +10,15 @@ import models from './catalog.json' with {type:'json'}
 const origin='https://velorai.lol',main='deepseek/deepseek-v4.1-flash-abliterated'
 import {key,logout,atomic,installationId} from './account.mjs'
 import {desktopProof,installWebDefaults,searchPath,fetchPath,webBody,guideWeb} from './web-tools.mjs'
-export async function setup(home,{mock,mockWeb}={}){
+export async function setup(home,{mock,mockWeb,webAllowed=true}={}){
  const token=randomBytes(32).toString('hex')
  const webToken=randomBytes(32).toString('hex')
- const enabled=!mock||Boolean(mockWeb)
+ const enabled=webAllowed&&(!mock||Boolean(mockWeb))
  const server=http.createServer(async(req,res)=>{
   const fail=(status,message)=>res.headersSent?res.destroy():res.writeHead(status,{'content-type':'application/json'}).end(JSON.stringify({error:{message}}))
   const web=req.url===searchPath||req.url===fetchPath
   if(req.method!=='POST'||(!web&&req.url!=='/v1/chat/completions')||req.headers.origin||req.headers.authorization!=='Bearer '+(web?webToken:token))return fail(403,'Forbidden')
-  if(web&&!enabled)return fail(503,'Velorai web tools are currently unavailable. Try restarting the app.')
+  if(web&&!enabled)return fail(503,'Velorai web tools are currently unavailable. Check web access in Velorai Setup.')
   const ctrl=new AbortController()
   res.on('close',()=>ctrl.abort())
   try{

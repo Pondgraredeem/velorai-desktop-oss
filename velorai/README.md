@@ -6,7 +6,7 @@ This independent beta integrates with the [Velorai API](https://velorai.lol/). M
 
 ## Build on Windows x64
 
-Download the unsigned Windows x64 beta from [Releases](https://github.com/Pondgraredeem/velorai-desktop-oss/releases). Compare the installer hash from `Get-FileHash .\Velorai-Desktop-Setup-x64.exe` with the published SHA256SUMS.txt. Close Velorai before installing. The installer includes the runtime and installs for the current Windows user. Sign in through your browser, select a workspace and review tool permissions. Updates are manual. Uninstalling keeps your local profile.
+Download the unsigned Windows x64 beta from [Releases](https://github.com/Pondgraredeem/velorai-desktop-oss/releases). Compare the installer hash from `Get-FileHash .\Velorai-Desktop-Setup-x64.exe` with the published SHA256SUMS.txt. Close Velorai before installing. The installer includes the runtime and installs for the current Windows user. Sign in through your browser, select a workspace and review tool permissions. Select web access in Setup to use built-in search and URL fetching. Run Setup again to change that choice. Separately configured plugins and shell commands can still access the network. Updates are manual. Uninstalling keeps your local profile.
 
 ### Build from source
 
@@ -33,9 +33,8 @@ The client sends model requests, relevant project content and tool results to th
 
 ## Code signing policy
 
-Current Velorai beta builds are unsigned. We are preparing an application to SignPath Foundation. No signing approval or endorsement is claimed. Verify the source and build instructions before running a beta. The upstream publisher's signature covers its own releases only.
+Current Velorai beta builds are unsigned. We are preparing an application to SignPath Foundation. No signing approval or endorsement is claimed. Verify the source and build instructions before running a beta. The [repository owner](https://github.com/Pondgraredeem) maintains this fork, reviews external changes and is responsible for approving future signing requests individually. Only Velorai builds from this repository are intended for signing. See the [Velorai privacy policy](https://velorai.lol/privacy) and the [DeepSeek privacy policy](https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html) for the optional web service. The upstream publisher's signature covers its own releases only.
 
 ## Attribution
 
 DeepSeek Harness is copyright DeepSeek and its contributors. See [the upstream license](LICENSE-DeepSeek) and [the license for the Velorai changes](LICENSE). Third-party dependencies retain their respective licenses.
-

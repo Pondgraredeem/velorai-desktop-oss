@@ -8,6 +8,7 @@ if (Test-Path -LiteralPath $dest) { throw 'Existing installation' }
 $exe=Join-Path $Build 'Velorai-Desktop-Setup-x64.exe'
 $p=Start-Process -FilePath $exe -ArgumentList '/S' -Wait -PassThru -WindowStyle Hidden
 if ($p.ExitCode -ne 0) { throw 'Installation failed' }
+if (Test-Path "$dest\web-enabled") { throw 'Unexpected web access on a fresh silent install' }
 Push-Location $dest
 try {
     & './runtime/dependencies/node/bin/node.exe' --input-type=module -e "import * as t from './app/lib/tree.js'; import path from 'node:path'; const p=path.resolve('app'); await t.verifyDesktopRuntime(p,t.readDesktopRuntime(p).release.version)"
@@ -26,4 +27,3 @@ try {
 } finally { Pop-Location }
 $p=Start-Process -FilePath "$dest\Uninstall.exe" -ArgumentList '/S' -Wait -PassThru -WindowStyle Hidden
 if ($p.ExitCode -or (Test-Path "$dest\Velorai Desktop.exe") -or !(Test-Path "$dest\keep.txt")) { throw 'Uninstall check failed' }
-
