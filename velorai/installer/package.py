@@ -40,9 +40,7 @@ for old,new in [
     ("test?await import('./mock.mjs'):{}","{}")]:
     if boot.count(old)!=1:
         raise ValueError('Review release bootstrap changes')
-    if boot.count('await setup(process.env.DSH_HOME,fixture)') != 1:
-    raise ValueError('Review the web permission gate')
-boot=boot.replace(old,new)
+    boot=boot.replace(old,new)
 if boot.count('await setup(process.env.DSH_HOME,fixture)') != 1:
     raise ValueError('Review the web permission gate')
 boot=boot.replace('await setup(process.env.DSH_HOME,fixture)', "await setup(process.env.DSH_HOME, {webAllowed:fs.existsSync(path.resolve(import.meta.dirname, '../web-enabled'))})")

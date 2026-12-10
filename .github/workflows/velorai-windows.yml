@@ -27,6 +27,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24.22.3'
+      - name: Check installer script syntax
+        run: python -c "import ast, pathlib; ast.parse(pathlib.Path('installer/package.py').read_text(encoding='utf8'))"
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm ci --prefix scripts/browser-mcp --ignore-scripts --no-audit --no-fund
       - run: npm ci --prefix installer --ignore-scripts --no-audit --no-fund
