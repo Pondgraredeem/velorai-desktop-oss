@@ -1,0 +1,45 @@
+[
+  {
+    "name": "context7",
+    "title": "Context7",
+    "ru": "Актуальные инструкции и примеры для библиотек по версии.",
+    "en": "Version-specific library docs and examples.",
+    "url": "https://mcp.context7.com/mcp"
+  },
+  {
+    "name": "deepwiki",
+    "title": "DeepWiki",
+    "ru": "Архитектура и код публичных репозиториев GitHub.",
+    "en": "Explore code and architecture in public GitHub repositories.",
+    "url": "https://mcp.deepwiki.com/mcp"
+  },
+  {
+    "name": "github",
+    "title": "GitHub",
+    "ru": "Репозитории, задачи и pull requests. Нужен токен GitHub с правами чтения.",
+    "en": "Repositories, issues and pull requests. Requires a read-only GitHub token.",
+    "url": "https://api.githubcopilot.com/mcp/readonly",
+    "auth": "token"
+  },
+  {
+    "name": "playwright",
+    "title": "Playwright",
+    "ru": "Открывает сайты и проверяет интерфейс в отдельном профиле Chrome.",
+    "en": "Open sites and test interfaces in a fresh Chrome profile.",
+    "transport": "stdio"
+  },
+  {
+    "name": "microsoft",
+    "title": "Microsoft Learn",
+    "ru": "Документация Windows, .NET, Azure и примеры кода.",
+    "en": "Windows, .NET and Azure documentation and code samples.",
+    "url": "https://learn.microsoft.com/api/mcp"
+  },
+  {
+    "name": "cloudflare",
+    "title": "Cloudflare Docs",
+    "ru": "Документация Workers, DNS, R2 и других сервисов Cloudflare.",
+    "en": "Documentation for Workers, DNS, R2 and other Cloudflare services.",
+    "url": "https://docs.mcp.cloudflare.com/mcp"
+  }
+]

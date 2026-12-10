@@ -1,0 +1,46 @@
+*{box-sizing:border-box}
+:root{color-scheme:dark;font:15px/1.45 "Segoe UI Variable Text","Segoe UI",sans-serif;color:#f6f5f4;background:#151517;--orange:#ff8957}
+body{margin:0;min-height:100vh;display:flex;flex-direction:column}
+header,.brand,.progress,#nav,button,.option{display:flex;align-items:center}
+header{padding:23px 30px;justify-content:space-between}
+.brand{font-size:21px;font-weight:620;letter-spacing:-.8px;gap:6px}
+.brand svg{width:25px;height:25px}
+.progress{gap:5px;color:#b2b2b9;font-size:12px;font-variant-numeric:tabular-nums}
+#count{margin-right:8px}
+i{width:19px;height:3px;background:#37373d;border-radius:3px}
+i.on{background:var(--orange)}
+main:not([hidden]){display:flex;flex:1;align-items:center;justify-content:center;flex-direction:column;padding:0 26px 42px}
+canvas{width:min(590px,100%);height:auto;max-height:23vh;object-fit:contain;image-rendering:pixelated;mask-image:linear-gradient(90deg,transparent,black 22% 78%,transparent),linear-gradient(transparent,black 15% 74%,transparent);mask-composite:intersect}
+section{width:min(440px,100%);text-align:center}
+h1{font-size:31px;line-height:1.2;font-weight:610;letter-spacing:-1px;margin:15px 0 9px;outline:none}
+p{margin:0 auto 25px;max-width:410px;color:#b5b5bd;font-size:14px}
+button{font:inherit;font-weight:520;background:transparent;color:inherit;cursor:pointer;border:0;border-radius:12px;gap:10px;justify-content:center}
+button:focus-visible{outline:2px solid #ffb28e;outline-offset:4px}
+button:disabled{cursor:default}
+button svg{width:19px;height:19px;flex:none}
+#options{display:grid;gap:10px;text-align:left}
+.option{width:100%;min-height:68px;border:1px solid #39393e;background:#202023;padding:12px 17px;gap:14px;text-align:left}
+.option:enabled:hover{background:#29292d}
+.option[aria-pressed=true]{border-color:#eb895c;background:#30241f}
+.option .glyph{color:#ceced4;display:grid;place-items:center;min-width:34px;height:34px;border-radius:9px;background:#ffffff09;font-size:13px;font-weight:650}
+.option[aria-pressed=true] .glyph{color:#ff9b6c;background:#ff895718}
+.copy{flex:1;display:grid;gap:2px;font-weight:600}
+small{font-size:13px;color:#aaaab3;font-weight:400}
+.dot{width:18px;height:18px;border:1px solid #66666d;border-radius:50%}
+[aria-pressed=true] .dot{border:5px solid var(--orange);background:#251b17}
+.option:disabled{color:#a3a3ab;background:#1b1b1e;border-color:#303034}
+.badge{font-size:12px;padding:3px 9px;border-radius:99px;background:#303034;color:#c3c3ca}
+#nav{gap:12px;margin-top:24px}
+#nav button{min-height:46px}
+#next{flex:1;background:var(--orange);color:#24150e;font-weight:640}
+#next:hover{background:#ff9c71}
+#next:disabled{opacity:.65}
+#back{padding:0 15px;color:#d0cfd4}
+#back:hover{background:#242427}
+[hidden]{display:none!important}
+#status:not(:empty){margin:16px 0 0;font-size:14px;color:#cccbd1}
+#status.error{color:#ffab95}
+code{display:block;margin:8px;font:600 24px monospace;letter-spacing:3px;color:#fff;user-select:text}
+#options .info{display:flex;align-items:center;gap:14px;background:#202023;border-radius:14px;padding:17px;color:#c5c4cb;font-size:14px}
+.info svg{width:25px;flex:none;color:var(--orange)}
+@media(max-height:600px){header{padding:15px 23px}main:not([hidden]){padding-bottom:22px}canvas{max-height:15vh}h1{font-size:27px;margin-top:8px}p{margin-bottom:15px}#nav{margin-top:16px}}

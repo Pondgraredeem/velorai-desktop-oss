@@ -1,0 +1,12 @@
+node_modules/
+/lib/
+/renderer/
+/resources/
+/scripts/node-bin/
+/desktop-runtime.json
+/dist/
+*.log
+.env*
+*.pfx
+*.pem
+*.key

@@ -1,0 +1,52 @@
+#dialog.vlr-about {
+  position: relative;
+  width: min(420px, calc(100vw - 32px));
+  padding: 0 26px 26px;
+  border: 1px solid #39393d;
+  border-radius: 22px;
+  background: #171719;
+  color: #faf8f5;
+  text-align: center;
+  box-shadow: 0 20px 68px #0008;
+}
+.vlr-about .vlr-sunset {
+  display: block;
+  width: calc(100% + 52px);
+  margin: 12px -26px 10px;
+  image-rendering: pixelated;
+  mask-image: linear-gradient(to bottom, black 75%, transparent);
+}
+.vlr-about header { justify-content: center; margin: 0 0 6px }
+.vlr-about h1 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 600;
+  letter-spacing: -.6px;
+}
+.vlr-about h1::before {
+  content: "";
+  width: 36px;
+  height: 36px;
+  background: url("velorai-mark.svg") center / contain no-repeat;
+}
+.vlr-about #detail { color: #bdbdc5; font-variant-numeric: tabular-nums }
+.vlr-about #close { position: absolute; right: 12px; top: 12px; color: #e1e1e3; background: #202024 }
+.vlr-about #close:hover { background: #37373c }
+.vlr-about #actions { position: static; flex-direction: row-reverse; margin-top: 26px; background: none }
+.vlr-about #actions button { flex: 1; padding: 8px; border-radius: 10px; font-weight: 600 }
+.vlr-about .primary { color: #21130d; background: #ff8957 }
+.vlr-about .primary:hover { background: #ffa077 }
+.vlr-about .secondary { color: #f3f2f0; background: #252528; border: 1px solid #39393d }
+.vlr-about .secondary:hover { background: #313135 }
+.vlr-about button:focus-visible { outline-color: #ff996e }
+
+/* Other shell prompts keep their native action order, labels and warning text. */
+#dialog:not(.vlr-about) {border:1px solid #dfdcd8;box-shadow:0 16px 54px #18141333;border-radius:19px}
+body[data-ds-dark-theme] #dialog:not(.vlr-about) {background:#202125;color:#f4f3f1;border-color:#37383e}
+#dialog:not(.vlr-about) #actions {background:inherit}
+#dialog:not(.vlr-about) button:focus-visible {outline-color:#e87540}
+#dialog:not(.vlr-about) .primary {background:#ff8957;color:#21130d}
+#dialog:not(.vlr-about) .primary:hover:not(:disabled) {background:#ffa177}
