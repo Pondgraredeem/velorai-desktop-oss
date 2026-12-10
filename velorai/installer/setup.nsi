@@ -1,6 +1,5 @@
-Unicode true
+﻿Unicode true
 !include "MUI2.nsh"
-!system 'payload\runtime\dependencies\node\bin\node.exe -e "const p=process.cwd()+\"/payload/app\";import(\"./payload/app/lib/tree.js\").then(m=>{const r=m.readDesktopRuntime(p);return m.writeDesktopRuntimeAsync(p,r.release,r.sharedPackages.map(x=>x.name))})"' = 0
 !include "x64.nsh"
 Name "Velorai Desktop Beta"
 OutFile "Velorai-Desktop-Setup-x64.exe"

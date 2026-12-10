@@ -6,18 +6,26 @@ This independent beta integrates with the [Velorai API](https://velorai.lol/). M
 
 ## Build on Windows x64
 
-Use Node.js 24 and npm. Run these commands in the `velorai` directory of a fresh checkout. The build reads the upstream source in the parent directory and customizes the local dependency installation. Run npm ci again before rebuilding.
+Download the unsigned Windows x64 beta from [Releases](https://github.com/Pondgraredeem/velorai-desktop-oss/releases). Compare the installer hash from `Get-FileHash .\Velorai-Desktop-Setup-x64.exe` with the published SHA256SUMS.txt. Close Velorai before installing. The installer includes the runtime and installs for the current Windows user. Sign in through your browser, select a workspace and review tool permissions. Updates are manual. Uninstalling keeps your local profile.
+
+### Build from source
+
+Use a fresh checkout with LF line endings, Node.js 24.22.3, npm and Windows x64 with .NET Framework 4. Run these commands in the `velorai` directory. Choose an empty output directory outside the checkout.
 
 ```powershell
-npm ci
-npm ci --prefix scripts/browser-mcp
+npm ci --ignore-scripts
+npm ci --prefix scripts/browser-mcp --ignore-scripts
+npm ci --prefix installer --ignore-scripts
+node node_modules/electron/install.js
 node --test preferences-test.mjs profile-test.mjs web-tools-test.mjs
 node build.mjs
+node installer/runtime.mjs C:/vlr
+C:/vlr/primary-runtime/dependencies/python/python.exe -B installer/package.py C:/vlr
 ```
 
-The development launcher expects the DeepSeek Harness primary runtime under the current Windows user's local Programs directory. After installing the compatible upstream runtime, open `Velorai Desktop.cmd`. Sign in through the browser and select a workspace. Start with restricted permissions and review commands before granting broader access.
+The build verifies runtime downloads against the upstream lock and checks the NSIS archive before extraction. It writes the installer and SHA256SUMS.txt to the output directory. The development launcher separately expects an installed DeepSeek Harness runtime.
 
-The Windows workflow checks the client build. Packaging a standalone installer also requires staging the runtime and generating the uninstall inventory. The installer sources are included for review.
+GitHub Actions tests the installer on a fresh Windows runner. Only a maintainer pushing a release tag matching `velorai-v*` triggers prerelease publication after those checks pass. The publishing job checks the downloaded artifact hash before uploading it.
 
 ## Privacy and security
 
@@ -30,3 +38,4 @@ Current Velorai beta builds are unsigned. We are preparing an application to Sig
 ## Attribution
 
 DeepSeek Harness is copyright DeepSeek and its contributors. See [the upstream license](LICENSE-DeepSeek) and [the license for the Velorai changes](LICENSE). Third-party dependencies retain their respective licenses.
+

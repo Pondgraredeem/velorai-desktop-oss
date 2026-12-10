@@ -10,3 +10,4 @@ node_modules/
 *.pfx
 *.pem
 *.key
+/installer/.velorai-tools/
