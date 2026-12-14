@@ -64,7 +64,18 @@ const shared=fs.readdirSync('node_modules/@deepseek-ai').filter(n=>fs.existsSync
 await tree.writeDesktopRuntimeAsync(root,{schemaVersion:1,version,hostProtocolVersion:5,nodeVersion:process.versions.node,pnpmVersion:'11.28.5'},shared)
 await tree.verifyDesktopRuntime(root,version)
 """,json.loads((src/'package.json').read_text())['version'],cwd=app)
-# Leave framework signatures and sealed runtime bytes intact. Ad hoc is not notarization.
+# Sign Electron's nested Mach-O files first, then their containing bundles.
+# Never alter the separate, inventoried JS/runtime trees under Resources.
+frameworks=contents/'Frameworks'
+macho={bytes.fromhex(x) for x in ('cffaedfe','feedfacf','cafebabe','cafebabf','cefaedfe','feedface')}
+for nested in sorted(frameworks.rglob('*'),key=lambda p:len(p.parts),reverse=True):
+    if nested.is_symlink(): continue
+    if nested.is_file():
+        with nested.open('rb') as binary:
+            if binary.read(4) not in macho: continue
+    elif nested.suffix not in {'.framework','.app','.xpc','.bundle'}: continue
+    run('codesign','--force','--sign','-','--timestamp=none',nested)
+# Ad hoc signatures are not Developer ID signatures or Apple notarization.
 run('codesign','--force','--sign','-','--timestamp=none',bundle)
 run('codesign','--verify','--deep','--strict','--verbose=2',bundle)
 (stage/'Applications').symlink_to('/Applications')
@@ -84,8 +95,8 @@ try:
 finally:
     run('hdiutil','detach',mount)
 run('codesign','--verify','--deep','--strict',installed)
-run('node',src/'installer/check-mac.mjs',installed,arch,cwd=src)
 with dmg.open('rb') as f:
     digest=hashlib.file_digest(f,'sha256').hexdigest()
 (dist/(dmg.name+'.sha256')).write_text(digest+'  '+dmg.name+'\n')
 print(digest,dmg.name,dmg.stat().st_size)
+run('node',src/'installer/check-mac.mjs',installed,arch,cwd=src)
