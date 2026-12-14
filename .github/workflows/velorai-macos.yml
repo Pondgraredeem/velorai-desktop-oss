@@ -1,57 +1,42 @@
-name: Velorai macOS DMG
+name: Stage verified macOS Alpha 6
 on:
-  workflow_dispatch:
   push:
-    branches: [build/mac-auto-alpha6]
+    branches: [release/macos-alpha6-upload]
 permissions:
-  contents: read
+  actions: read
+  contents: write
 jobs:
-  package:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: macos-26-intel
-            arch: x64
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 50
-    defaults:
-      run:
-        working-directory: velorai
+  upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
         with:
-          persist-credentials: false
-      - uses: actions/setup-node@v4
+          github-token: ${{ github.token }}
+          run-id: 49396588010
+          name: Velorai-Desktop-mac-arm64
+          path: mac
+      - uses: actions/download-artifact@v4
         with:
-          node-version: '24.22.3'
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Fetch pinned macOS base image
+          github-token: ${{ github.token }}
+          run-id: 49401178612
+          name: Velorai-Desktop-mac-x64
+          path: mac
+      - name: Verify the exact four files and upload only to the macOS draft
+        working-directory: mac
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: Pondgraredeem/velorai-desktop-oss
         run: |
-          mkdir -p "$RUNNER_TEMP/velorai"
-          curl -fsSL --retry 3 'https://github.com/Pondgraredeem/velorai-desktop-oss/releases/download/velorai-mac-v0.2.3-alpha.5/Velorai-Desktop-0.2.3-alpha.5-mac-${{ matrix.arch }}.dmg' -o "$RUNNER_TEMP/velorai/base.dmg"
-      - name: Refresh JS and package with the native runtime for this architecture
-        run: python -u -B installer/macos.py "$RUNNER_TEMP/velorai" "${{ matrix.arch }}" --from-alpha5
-      - name: Install using the packaged updater
-        run: node installer/check-swap.mjs "$RUNNER_TEMP/velorai" "${{ matrix.arch }}"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Velorai-Desktop-mac-${{ matrix.arch }}
-          compression-level: 0
-          if-no-files-found: error
-          path: ${{ runner.temp }}/velorai/dist/
-      - name: Test installed desktop with an isolated CI keychain
-        if: matrix.arch == 'x64'
-        timeout-minutes: 5
-        run: |
-          npm ci --prefix scripts/browser-mcp --ignore-scripts --no-fund --no-audit
-          keychain="$RUNNER_TEMP/desktop-qa.keychain-db"
-          pass="$(openssl rand -hex 24)"
-          security create-keychain -p "$pass" "$keychain"
-          security unlock-keychain -p "$pass" "$keychain"
-          security default-keychain -d user -s "$keychain"
-          security list-keychains -d user -s "$keychain"
-          unset pass
-          node installer/check-mac.mjs "$RUNNER_TEMP/velorai/Velorai Desktop.app" "${{ matrix.arch }}"
+          set -euo pipefail
+          sha256sum --check *.dmg.sha256
+          gh api repos/$REPO/releases/482335327 | jq -e '.draft and .tag_name=="velorai-mac-v0.2.3-alpha.6" and .target_commitish=="f510e0242f020109d581f1dbc2ccd0fae29a509a" and (.assets | length)==0'
+          for arch in arm64 x64; do
+            for ext in dmg dmg.sha256; do
+              f="Velorai-Desktop-0.2.3-alpha.6-mac-$arch.$ext"
+              digest="sha256:$(sha256sum "$f" | cut -d' ' -f1)"
+              mime=application/octet-stream
+              if [ "$ext" = dmg.sha256 ]; then mime=text/plain; fi
+              curl --fail-with-body --silent --show-error -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: $mime" --data-binary "@$f" "https://uploads.github.com/repos/$REPO/releases/482335327/assets?name=$f" | jq -e --arg d "$digest" '.state=="uploaded" and .digest==$d'
+            done
+          done
