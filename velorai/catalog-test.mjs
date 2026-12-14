@@ -33,12 +33,19 @@ function fixture(t){
     if(!data)throw Error('offline')
     return Response.json({object:'list',data})
    }
-   await setup(home,{webAllowed:false})
+   await setup(home)
    assert.equal(calls.length,1)
    assert.equal(calls[0].url,'https://velorai.lol/v1/models')
    assert.equal(calls[0].options.redirect,'error')
    assert.deepEqual(calls[0].options.headers,{accept:'application/json'})
    desktopPreferences(home,fs.writeFileSync)
+   const saved=fs.existsSync(path.join(home,'profiles/desktop/cordis.patch.yml'))
+   if(managedCatalog(home).length){
+    assert(saved)
+    const config=fs.readFileSync(path.join(home,'profiles/desktop/cordis.patch.yml'),'utf8')
+    assert.match(config,/searchProvider: deepseek-search-api/)
+    assert.match(config,/fetchProvider: deepseek-fetch-api/)
+   }
    return managedCatalog(home)
   }}
 }

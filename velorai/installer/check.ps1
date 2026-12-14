@@ -8,8 +8,7 @@ if (Test-Path -LiteralPath $dest) { throw 'Existing installation' }
 $exe=Join-Path $Build 'Velorai-Desktop-Setup-x64.exe'
 $p=Start-Process -FilePath $exe -ArgumentList '/S' -Wait -PassThru -WindowStyle Hidden
 if ($p.ExitCode -ne 0) { throw 'Installation failed' }
-if (Test-Path "$dest\web-enabled") { throw 'Unexpected web access on a fresh silent install' }
-Set-Content -LiteralPath "$dest\web-enabled" -Value ''
+if (Select-String -Quiet -LiteralPath "$dest\app\bootstrap.mjs" -Pattern 'web-enabled|webAllowed') {throw 'Web access must not depend on an installer flag'}
 Set-Content -LiteralPath "$dest\app\updates.mjs" -Value 'old fixture'
 $lock=[IO.File]::OpenRead("$dest\engine\electron.exe")
 try {
@@ -17,7 +16,7 @@ try {
     if ($locked.ExitCode -ne 13) { throw 'A locked installation must stay intact' }
 } finally { $lock.Dispose() }
 $upgrade=Start-Process -FilePath $exe -ArgumentList "/S /AUTOUPDATE /WAITPID=$($locked.Id)" -Wait -PassThru -WindowStyle Hidden
-if ($upgrade.ExitCode -ne 0 -or !(Test-Path "$dest\web-enabled")) {throw 'Upgrade or web preference check failed'}
+if ($upgrade.ExitCode -ne 0) {throw 'Upgrade failed'}
 if ((Get-FileHash "$dest\app\updates.mjs").Hash -ne (Get-FileHash "$Build\payload\app\updates.mjs").Hash) {throw 'Update was not applied'}
 Push-Location $dest
 try {

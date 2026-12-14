@@ -10,8 +10,6 @@ Var Target
 
 Var LockHandle
 !include "nsDialogs.nsh"
-Var WebChoice
-Var WebAllowed
 Name "Velorai Desktop Beta"
 OutFile "Velorai-Desktop-Setup-x64.exe"
 InstallDir "$LOCALAPPDATA\Programs\Velorai Desktop Beta"
@@ -32,7 +30,7 @@ VIAddVersionKey "LegalCopyright" "Velorai and contributors"
 !define MUI_ABORTWARNING
 !define MUI_FINISHPAGE_RUN "$INSTDIR\Velorai Desktop.exe"
 !insertmacro MUI_PAGE_WELCOME
-Page custom PrivacyPage PrivacyLeave
+Page custom PrivacyPage
 !insertmacro MUI_PAGE_INSTFILES
 !insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM
@@ -41,10 +39,8 @@ Page custom PrivacyPage PrivacyLeave
 !insertmacro MUI_LANGUAGE "Russian"
 LangString PrivacyTitle ${LANG_ENGLISH} "Your data and web tools"
 LangString PrivacyTitle ${LANG_RUSSIAN} "Данные и веб-инструменты"
-LangString Notice ${LANG_ENGLISH} "Setup adds shortcuts and an uninstaller for your Windows account. Close Velorai before upgrading.$\r$\n$\r$\nSigning in connects to Velorai. Model requests may include project files and tool results and can incur charges. Optional web tools can send search queries and URLs through Velorai to DeepSeek. Other plugins and commands have their own network access. Automatic updates from GitHub install on exit. You can turn them off in the account menu."
-LangString Notice ${LANG_RUSSIAN} "Установщик добавит ярлыки и удаление программы для вашей учётной записи Windows. Перед обновлением закройте Velorai.$\r$\n$\r$\nПри входе приложение подключится к Velorai. Платные запросы к моделям могут содержать файлы проекта и результаты команд. Веб-инструменты могут передавать поисковые запросы и ссылки через Velorai в DeepSeek. Плагины и команды могут выходить в сеть отдельно. Обновления с GitHub устанавливаются при выходе. Их можно отключить в меню аккаунта."
-LangString WebLabel ${LANG_ENGLISH} "Allow built-in web search and page fetching"
-LangString WebLabel ${LANG_RUSSIAN} "Разрешить встроенный поиск и чтение страниц в интернете"
+LangString Notice ${LANG_ENGLISH} "Setup adds shortcuts and an uninstaller for your Windows account. Close Velorai before upgrading.$\r$\n$\r$\nSigning in connects to Velorai. Model requests may include project files and tool results and can incur charges. Web search and page reading are on for all models. When used, they send search queries and URLs through Velorai to DeepSeek. Other plugins and commands have their own network access. Automatic updates from GitHub install on exit. You can turn them off in the account menu."
+LangString Notice ${LANG_RUSSIAN} "Установщик добавит ярлыки и удаление программы для вашей учётной записи Windows. Перед обновлением закройте Velorai.$\r$\n$\r$\nПри входе приложение подключится к Velorai. Платные запросы к моделям могут содержать файлы проекта и результаты команд. Поиск и чтение страниц включены для всех моделей. При вызове этих инструментов запросы и ссылки передаются через Velorai в DeepSeek. Плагины и команды могут выходить в сеть отдельно. Обновления с GitHub устанавливаются при выходе. Их можно отключить в меню аккаунта."
 Function OpenPrivacy
   Pop $0
   ExecShell "open" "https://velorai.lol/privacy"
@@ -55,18 +51,12 @@ Function PrivacyPage
   Pop $0
   StrCmp $0 error 0 +2
   Abort
-  ${NSD_CreateLabel} 0 0 100% 85u "$(Notice)"
+  ${NSD_CreateLabel} 0 0 100% 111u "$(Notice)"
   Pop $0
-  ${NSD_CreateLink} 0 90u 100% 14u "https://velorai.lol/privacy"
+  ${NSD_CreateLink} 0 117u 100% 14u "https://velorai.lol/privacy"
   Pop $0
   ${NSD_OnClick} $0 OpenPrivacy
-  ${NSD_CreateCheckbox} 0 112u 100% 24u "$(WebLabel)"
-  Pop $WebChoice
-  ${NSD_SetState} $WebChoice $WebAllowed
   nsDialogs::Show
-FunctionEnd
-Function PrivacyLeave
-  ${NSD_GetState} $WebChoice $WebAllowed
 FunctionEnd
 Function .onInit
   !ifndef TEST_INSTALL
@@ -92,9 +82,6 @@ reject:
   SetErrorLevel 12
   Abort
 manual:
-  StrCpy $WebAllowed 0
-  IfFileExists "$INSTDIR\web-enabled" 0 +2
-  StrCpy $WebAllowed 1
   ${IfNot} ${RunningX64}
     MessageBox MB_ICONSTOP "Windows x64 is required."
     Abort
@@ -160,11 +147,6 @@ Section
   IfFileExists "$Stage\engine\electron.exe" 0 failed
   IfFileExists "$Stage\Velorai Desktop.exe" 0 failed
   IfFileExists "$Stage\runtime\runtime.json" 0 failed
-  ${If} $WebAllowed == 1
-    FileOpen $0 "$Stage\web-enabled" w
-    FileClose $0
-    IfErrors failed
-  ${EndIf}
   WriteUninstaller "$Stage\Uninstall.exe"
   IfErrors failed
   SetOutPath "$Parent"

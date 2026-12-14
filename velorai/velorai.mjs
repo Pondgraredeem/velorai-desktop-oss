@@ -81,12 +81,12 @@ function updateModels(file,list){
  if(!fs.existsSync(file+'.before-catalog'))fs.writeFileSync(file+'.before-catalog',source,{flag:'wx',mode:0o600})
  atomic(file,next)
 }
-export async function setup(home,{mock,mockWeb,webAllowed=true}={}){
+export async function setup(home,{mock,mockWeb}={}){
  fs.mkdirSync(home,{recursive:true})
  const models=mock?bundled:await loadModels(home)
  const token=randomBytes(32).toString('hex')
  const webToken=randomBytes(32).toString('hex')
- const enabled=webAllowed&&(!mock||Boolean(mockWeb))
+ const enabled=!mock||Boolean(mockWeb)
  const server=http.createServer(async(req,res)=>{
   const fail=(status,message)=>res.headersSent?res.destroy():res.writeHead(status,{'content-type':'application/json'}).end(JSON.stringify({error:{message}}))
   const web=req.url===searchPath||req.url===fetchPath
