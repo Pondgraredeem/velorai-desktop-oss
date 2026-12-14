@@ -17,8 +17,17 @@
     ]
   },
   {
+    "id": "deepseek/deepseek-v4.1-flash-1214-abliterated",
+    "display_name": "DeepSeek V4.1 Flash 1214 Abliterated · NEW",
+    "context_length": 1048576,
+    "modalities": [
+      "text",
+      "image"
+    ]
+  },
+  {
     "id": "deepseek/deepseek-v4.1-flash-abliterated",
-    "display_name": "DeepSeek V4.1 Flash Abliterated",
+    "display_name": "DeepSeek V4.1 Flash 1017 Fast",
     "context_length": 1048576,
     "modalities": [
       "text",

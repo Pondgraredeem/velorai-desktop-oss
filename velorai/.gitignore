@@ -11,3 +11,5 @@ node_modules/
 *.pem
 *.key
 /installer/.velorai-tools/
+
+!/update-key.pem

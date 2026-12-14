@@ -1,0 +1,103 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {generateKeyPairSync,sign,constants,createHash} from 'node:crypto'
+import {EventEmitter} from 'node:events'
+import os from 'node:os'
+import fs from 'node:fs'
+import path from 'node:path'
+import {registerHooks,syncBuiltinESMExports} from 'node:module'
+import childProcess from 'node:child_process'
+import {pathToFileURL} from 'node:url'
+const {publicKey,privateKey}=generateKeyPairSync('rsa',{modulusLength:2048})
+const moduleURL=pathToFileURL(path.resolve(process.env.VELORAI_TEST_UPDATES||path.join(import.meta.dirname,'updates.mjs'))).href
+const hooks=registerHooks({load(url,c,next){
+ const r=next(url,c)
+ if(url!==moduleURL)return r
+ // Only replace the trust anchor with the disposable test key.
+ return {...r,source:r.source.toString().replace("fs.readFileSync(new URL('./update-key.pem',import.meta.url))",JSON.stringify(publicKey.export({type:'spki',format:'pem'})))}
+}})
+const {checkSignature,newest,download,attachUpdates}=await import(moduleURL)
+hooks.deregister()
+const binary=Buffer.from('fixture')
+const version='0.2.3-alpha.6'
+const sha256=createHash('sha256').update(binary).digest('hex')
+const signature=sign('sha256',Buffer.from(['velorai-win-x64-v1',version,binary.length,sha256].join('\n')),{key:privateKey,padding:constants.RSA_PKCS1_PSS_PADDING,saltLength:32}).toString('base64')
+const info={version,bytes:binary.length,sha256,signature}
+const release={tag_name:'velorai-v'+version,prerelease:true,assets:['Velorai-Desktop-Setup-x64.exe','velorai-win-x64.json'].map(name=>({name,state:'uploaded'}))}
+function sandbox(t){
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'velorai-update-test-'))
+ const requests=[],launches=[]
+ const data={releases:[release],metadata:info,exe:binary}
+ const realFetch=globalThis.fetch,realSpawn=childProcess.spawn
+ childProcess.spawn=(...args)=>{launches.push(args);return Object.assign(new EventEmitter(),{unref(){}})}
+ syncBuiltinESMExports()
+ globalThis.fetch=async (url,options)=>{
+  requests.push(url.href)
+  assert.equal(options.credentials,'omit')
+  if(url.hostname==='api.github.com')return Response.json(data.releases)
+  if(url.href.endsWith('.json'))return Response.json(data.metadata)
+  if(data.redirect&&url.hostname==='github.com')return Response.redirect(data.redirect)
+  return new Response(data.exe)
+ }
+ t.after(()=>{
+  globalThis.fetch=realFetch;childProcess.spawn=realSpawn;syncBuiltinESMExports()
+  fs.rmSync(dir,{recursive:true,force:true})
+ })
+ return {dir,requests,launches,data}
+}
+test('signed metadata pins target, version, byte count and hash',()=>{
+ checkSignature(info,version)
+ for(const change of [{signature:''},{sha256:'0'.repeat(64)},{version:'9.0.0'},{bytes:99},{bytes:-1}])
+  assert.throws(()=>checkSignature({...info,...change},version))
+ assert.throws(()=>checkSignature(info,version,version))
+ assert.throws(()=>checkSignature(info,version,'1.0.0'))
+})
+test('newest accepts prerelease, ignores drafts, stale and incomplete releases',async t=>{
+ const {data}=sandbox(t)
+ data.releases.push({...release,tag_name:'velorai-v0.2.4',draft:true},{...release,tag_name:'velorai-v0.2.5',assets:[]})
+ assert.deepEqual((await newest()).info,info)
+ assert.equal(await newest(version),null)
+ data.metadata={...info,version:'0.3.0'}
+ await assert.rejects(newest())
+})
+test('corrupt/truncated/oversized packages and untrusted redirects are rejected',async t=>{
+ const {data,dir}=sandbox(t),r=await newest()
+ for(const exe of ['invalid','a','oversized']){
+  data.exe=exe
+  await assert.rejects(download(dir,r,()=>{}))
+  assert.deepEqual(fs.readdirSync(dir),[])
+ }
+ data.exe=binary;data.redirect='https://invalid.example/file'
+ await assert.rejects(download(dir,r,()=>{}))
+ data.redirect='https://release-assets.githubusercontent.com/file'
+ const file=await download(dir,r,()=>{})
+ assert.deepEqual(fs.readFileSync(file),binary)
+})
+test('deduplicates checks and starts exactly one update only after quit',async t=>{
+ const {dir,launches,requests}=sandbox(t)
+ const app=Object.assign(new EventEmitter(),{whenReady:()=>new Promise(()=>{})})
+ const menu=attachUpdates(app,dir)
+ await Promise.all([menu(true)[2].click(),menu(true)[2].click()])
+ assert.equal(requests.length,3)
+ assert.match(menu(true)[2].label,/installs on exit/)
+ assert.equal(launches.length,0)
+ app.emit('before-quit');app.emit('will-quit')
+ assert.equal(launches.length,0)
+ app.emit('quit',{},0);app.emit('quit',{},0)
+ assert.equal(launches.length,1)
+ assert.equal(launches[0][0],path.join(dir,'updates-v1',sha256+'.exe'))
+ assert.deepEqual(launches[0][1],['/S','/AUTOUPDATE','/WAITPID='+process.pid])
+})
+for(const scenario of ['modified on disk','abnormal exit','opt out','offline']){
+ test('never runs installer after '+scenario,async t=>{
+  const {dir,launches}=sandbox(t)
+  const app=Object.assign(new EventEmitter(),{whenReady:()=>new Promise(()=>{})})
+  const menu=attachUpdates(app,dir)
+  if(scenario==='offline')globalThis.fetch=async()=>{throw Error('offline')}
+  await menu(false)[2].click()
+  if(scenario==='modified on disk')fs.writeFileSync(path.join(dir,'updates-v1',sha256+'.exe'),'invalid')
+  if(scenario==='opt out')menu(false)[1].click({checked:false})
+  app.emit('quit',{},scenario==='abnormal exit'?1:0)
+  assert.equal(launches.length,0)
+ })
+}

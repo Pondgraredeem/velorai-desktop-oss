@@ -6,6 +6,7 @@ import {atomic,configureAccount,connect,logout,setLanguage,loadProfile} from './
 import {profileCache} from './profile.mjs'
 import {firstRun} from './first-run.mjs'
 import {managedCatalog} from './preferences.mjs'
+import {attachUpdates} from './updates.mjs'
 const test=process.argv.includes('--velorai-local-test')
 const root=test?path.resolve(import.meta.dirname,'../tmp/native-'+Number(process.env.VLR_TEST_ID)):path.join(app.getPath('appData'),'Velorai Harness Native')
 const runtime=path.join(process.env.LOCALAPPDATA,'Programs','DeepSeek Harness','resources','runtime','primary-runtime')
@@ -23,6 +24,7 @@ globalThis.veloraiFirstRun=async()=>{
 }
 const trusted=wc=>wc.getURL().startsWith('dsh-app://app/')
 const css=['brand.css','interface.css'].map(file=>fs.readFileSync(new URL(file,import.meta.url),'utf8')).join('\n')
+const updates=!test&&process.platform==='win32'&&fs.existsSync(path.resolve(import.meta.dirname,'../Uninstall.exe'))?attachUpdates(app,root):null
 const profile=profileCache(loadProfile)
 let refreshTimer
 async function refresh(){
@@ -37,7 +39,7 @@ app.on('velorai-usage',()=>{
 function menu(wc,en){
  const signed=fs.existsSync(path.join(root,'velorai-login.json'))
  Menu.buildFromTemplate([
-  {label:'Velorai Desktop',enabled:false},
+  ...(updates?updates(en):[{label:'Velorai Desktop',enabled:false}]),
   {type:'separator'},
   {label:en?'Refresh balance':'Обновить баланс',enabled:signed,click:refresh},
   {label:en?'Open dashboard':'Открыть кабинет',enabled:!test,click:()=>void shell.openExternal('https://velorai.lol/')},

@@ -33,7 +33,11 @@ jobs:
       - run: npm ci --prefix scripts/browser-mcp --ignore-scripts --no-audit --no-fund
       - run: npm ci --prefix installer --ignore-scripts --no-audit --no-fund
       - run: node node_modules/electron/install.js
-      - run: node --test preferences-test.mjs profile-test.mjs web-tools-test.mjs
+      - run: node --test preferences-test.mjs profile-test.mjs web-tools-test.mjs catalog-test.mjs updates-test.mjs
+      - name: Check release tag
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          if ($env:GITHUB_REF_NAME -cne ('velorai-v' + (Get-Content desktop-version.txt -Raw).Trim())) {throw 'Version mismatch'}
       - run: node build.mjs
       - run: node installer/runtime.mjs C:/vlr
       - run: C:/vlr/primary-runtime/dependencies/python/python.exe -B installer/package.py C:/vlr
@@ -66,5 +70,5 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease \
             --title "Velorai Desktop for Windows x64 · $GITHUB_REF_NAME" \
-            --notes "Unsigned Windows beta. Open a workspace, sign in to Velorai, choose a model, review edits and use optional web tools. Model usage can incur charges. Close the app before upgrading. Check the installer against SHA256SUMS.txt. Enable built-in web tools in Setup if desired. No automatic updates or SignPath signature yet. [Code signing policy](https://github.com/Pondgraredeem/velorai-desktop-oss/blob/master/velorai/README.md#code-signing-policy) · [Privacy](https://velorai.lol/privacy)" \
+            --notes "Unsigned Windows beta. Open a workspace, sign in to Velorai, choose a model, review edits and use optional web tools. Model usage can incur charges. Close the app before upgrading. Check the installer against SHA256SUMS.txt. Enable built-in web tools in Setup if desired. Starting with alpha.5 the app checks for verified updates on GitHub and installs them on normal exit. Earlier versions require a one-time manual upgrade. [Code signing policy](https://github.com/Pondgraredeem/velorai-desktop-oss/blob/master/velorai/README.md#code-signing-policy) · [Privacy](https://velorai.lol/privacy)" \
             Velorai-Desktop-Setup-x64.exe SHA256SUMS.txt
