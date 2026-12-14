@@ -1,0 +1,91 @@
+"""Package and check one native macOS build. No Apple distribution identity required for testing."""
+import hashlib, json, os, platform, plistlib, re, shutil, subprocess, sys
+from pathlib import Path
+from stage_client import stage_client
+
+src = Path(__file__).resolve().parents[1]
+work = Path(sys.argv[1]).resolve()
+arch = {'arm64':'arm64','x86_64':'x64'}[platform.machine()]
+if sys.platform != 'darwin' or arch != sys.argv[2]:
+    raise RuntimeError('A matching native macOS host is required')
+version = (src/'desktop-version.txt').read_text().strip()
+if not re.fullmatch(r'\d+\.\d+\.\d+-alpha\.\d+',version):
+    raise ValueError('Check desktop version')
+def run(*args, cwd=work):
+    subprocess.run(args,cwd=cwd,check=True)
+
+name = 'Velorai Desktop'
+stage = work/'image'
+stage.mkdir()
+bundle = stage/(name+'.app')
+contents = bundle/'Contents'
+res = contents/'Resources'
+app = res/'app'
+runtime = res/'runtime'
+run('ditto',src/'node_modules/electron/dist/Electron.app',bundle)
+(res/'default_app.asar').unlink()
+(contents/'MacOS/Electron').rename(contents/'MacOS'/name)
+plist = contents/'Info.plist'
+info = plistlib.loads(plist.read_bytes())
+for k in ('CFBundleIconName','CFBundleURLTypes','CFBundleDocumentTypes','NSAppleScriptEnabled'):
+    info.pop(k,None)
+info.update(CFBundleName=name,CFBundleDisplayName=name,CFBundleExecutable=name,
+    CFBundleIconFile='Velorai.icns', CFBundleIdentifier='lol.velorai.desktop',
+    CFBundleShortVersionString=version.split('-')[0],CFBundleVersion=version.replace('-alpha.','.'),
+    NSHumanReadableCopyright='Velorai Desktop contributors. See the bundled licenses.')
+plist.write_bytes(plistlib.dumps(info))
+print('macOS minimum',info.get('LSMinimumSystemVersion'),flush=True)
+app.mkdir()
+stage_client(src,app,version,'../runtime/primary-runtime')
+for item in app.rglob('*'):
+    if item.is_symlink() or item.name in {'.env','.npmrc','velorai-login.json','auth.json','onboarding.json'}:
+        raise ValueError('Unexpected packaged file '+str(item.relative_to(app)))
+runtime.mkdir()
+run('ditto',work/'primary-runtime',runtime/'primary-runtime')
+shutil.copytree(app/'scripts/node-bin',runtime/'bin')
+(runtime/'bin/node').chmod(0o755)
+shutil.copy2(app/'resources/icon.png',res/'icon.png')
+icons=work/'Velorai.iconset'
+icons.mkdir()
+run('node','--input-type=module','-e',"""
+import sharp from 'sharp'
+import path from 'node:path'
+for (const size of [16,32,128,256,512])for(const scale of [1,2]){
+ const file='icon_'+size+'x'+size+(scale===2?'@2x':'')+'.png'
+ await sharp('renderer/velorai-mark.svg',{density:2400}).resize(size*scale).png().toFile(path.join(process.argv[1],file))
+}
+""",icons,cwd=src)
+run('iconutil','-c','icns','-o',res/'Velorai.icns',icons)
+run('node','--input-type=module','-e',"""
+import * as tree from './lib/tree.js'
+import fs from 'node:fs'
+const root=process.cwd(), version=process.argv[1]
+const shared=fs.readdirSync('node_modules/@deepseek-ai').filter(n=>fs.existsSync('node_modules/@deepseek-ai/'+n+'/package.json')).map(n=>'@deepseek-ai/'+n)
+await tree.writeDesktopRuntimeAsync(root,{schemaVersion:1,version,hostProtocolVersion:5,nodeVersion:process.versions.node,pnpmVersion:'11.28.5'},shared)
+await tree.verifyDesktopRuntime(root,version)
+""",json.loads((src/'package.json').read_text())['version'],cwd=app)
+# Leave framework signatures and sealed runtime bytes intact. Ad hoc is not notarization.
+run('codesign','--force','--sign','-','--timestamp=none',bundle)
+run('codesign','--verify','--deep','--strict','--verbose=2',bundle)
+(stage/'Applications').symlink_to('/Applications')
+dist = work/'dist'
+dist.mkdir()
+dmg = dist/f'Velorai-Desktop-{version}-mac-{arch}.dmg'
+run('hdiutil','create','-volname',name,'-fs','HFS+','-format','UDZO','-srcfolder',stage,dmg)
+run('hdiutil','verify',dmg)
+mount=work/'mounted'
+mount.mkdir()
+run('hdiutil','attach','-nobrowse','-readonly','-mountpoint',mount,dmg)
+try:
+    if os.readlink(mount/'Applications')!='/Applications':
+        raise ValueError('Missing installation shortcut')
+    installed=work/bundle.name
+    run('ditto',mount/bundle.name,installed)
+finally:
+    run('hdiutil','detach',mount)
+run('codesign','--verify','--deep','--strict',installed)
+run('node',src/'installer/check-mac.mjs',installed,arch,cwd=src)
+with dmg.open('rb') as f:
+    digest=hashlib.file_digest(f,'sha256').hexdigest()
+(dist/(dmg.name+'.sha256')).write_text(digest+'  '+dmg.name+'\n')
+print(digest,dmg.name,dmg.stat().st_size)

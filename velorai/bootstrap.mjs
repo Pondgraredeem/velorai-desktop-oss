@@ -60,7 +60,7 @@ ipcMain.handle('velorai:startup-language',e=>{
 ipcMain.handle('velorai:catalog',e=>own(e)?managedCatalog(process.env.DSH_HOME):[])
 // Fixed executable paths only. The native form still requires explicit consent to run.
 ipcMain.on('velorai:browser-mcp',e=>{
- const command=path.join(runtime,'dependencies','node','bin','node.exe')
+ const command=path.join(runtime,'dependencies','node','bin',process.platform==='win32'?'node.exe':'node')
  const cli=path.join(import.meta.dirname,'scripts','browser-mcp','node_modules','@playwright','mcp','cli.js')
  e.returnValue=own(e)&&fs.existsSync(command)&&fs.existsSync(cli)?{command,args:[cli,'--isolated']}:null
 })
@@ -77,7 +77,7 @@ ipcMain.on('velorai:language',(e,lang)=>{
  }catch{console.warn('Could not save the sign-in language')}
 })
 ipcMain.on('velorai:menu',(e,lang)=>{if(own(e))menu(e.sender,lang==='en')})
-app.on('browser-window-created',(_,w)=>w.setIcon(path.join(import.meta.dirname,'resources','icon-windows.png')))
+if(process.platform!=='darwin')app.on('browser-window-created',(_,w)=>w.setIcon(path.join(import.meta.dirname,'resources','icon-windows.png')))
 app.on('web-contents-created',(_,wc)=>{
  wc.on('dom-ready',()=>{if(trusted(wc))void wc.insertCSS(css)})
  wc.on('page-title-updated',(event,title)=>{if(trusted(wc)){event.preventDefault();BrowserWindow.fromWebContents(wc)?.setTitle(title.replace(/(?:DeepSeek Harness|Velorai Desktop)$/i,'Velorai Desktop'))}})

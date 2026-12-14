@@ -12,6 +12,8 @@ for (const file of ['npm-platform.ts','primary-runtime/prepare.ts','primary-runt
 const {preparePrimaryRuntime,smokePrimaryRuntime}=await import(pathToFileURL(path.join(tools,'primary-runtime/prepare.ts')))
 const {version}=JSON.parse(fs.readFileSync(path.join(here,'../package.json')))
 const pkg=JSON.parse(fs.readFileSync(path.join(here,'package-lock.json'))).packages['node_modules/pnpm']
-await preparePrimaryRuntime({target:'win-x64',version,output:work,cache:path.join(work,'downloads'),
+const target=process.platform==='darwin'?'mac-'+process.arch:'win-x64'
+if(!['win-x64','mac-arm64','mac-x64'].includes(target))throw Error('Unsupported runtime target')
+await preparePrimaryRuntime({target,version,output:work,cache:path.join(work,'downloads'),
   pnpmArchive:{name:'pnpm',version:pkg.version,url:pkg.resolved,integrity:pkg.integrity}})
 smokePrimaryRuntime(path.join(work,'primary-runtime'))

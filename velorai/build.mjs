@@ -32,7 +32,19 @@ const welcomeGate={name:'velorai-welcome',setup(ctx){
  })
  ctx.onLoad({filter:/main[.]ts$/},({path:file})=>{
   if(path.resolve(file)!==path.resolve(d,'src/main.ts'))return
-  const source=fs.readFileSync(file,'utf8'),anchor='app.whenReady().then(main)'
+  let source=fs.readFileSync(file,'utf8')
+  if(process.platform==='darwin'){
+   // Our unarchived .app uses Resources/app as its runtime, not an upstream ASAR.
+   for(const [from,to] of [
+    ["join(app.getAppPath(), 'dsh')","app.getAppPath()"],
+    ["join(process.resourcesPath, 'app.asar.unpacked')","app.getAppPath()"],
+    ["if (app.isPackaged || process.env.DSH_DESKTOP_DEV_APP === '1') app.setAsDefaultProtocolClient('dsh')","// Do not take over another application's protocol."],
+   ]){
+    if(source.split(from).length!==2)throw Error('Review macOS bundle layout: '+from)
+    source=source.replace(from,to)
+   }
+  }
+  const anchor='app.whenReady().then(main)'
   if(source.split(anchor).length!==2)throw Error('Review the updated Desktop startup entry')
   const start=source.indexOf('    await ordinaryMessageBox({ type: \'info\', title: locale.messages.aboutMenu')
   const end=source.indexOf('\n  }',start)
@@ -64,4 +76,5 @@ await build({...base,packages:'external',entryPoints:[src+'/packages/util/file-d
 await build({...base,packages:'external',entryPoints:[d+'/src/runtime-tree.ts'],outfile:'lib/tree.js'})
 const pnpmVersion='11.28.5'
 const shared=fs.readdirSync('node_modules/@deepseek-ai').filter(n=>fs.existsSync('node_modules/@deepseek-ai/'+n+'/package.json')).map(n=>'@deepseek-ai/'+n)
-await (await import('./lib/tree.js')).writeDesktopRuntimeAsync(process.cwd(),{schemaVersion:1,version,hostProtocolVersion:5,nodeVersion:process.versions.node,pnpmVersion},shared)
+// macOS records the final inventory after removing npm links and the Electron framework.
+if(process.platform!=='darwin')await (await import('./lib/tree.js')).writeDesktopRuntimeAsync(process.cwd(),{schemaVersion:1,version,hostProtocolVersion:5,nodeVersion:process.versions.node,pnpmVersion},shared)
