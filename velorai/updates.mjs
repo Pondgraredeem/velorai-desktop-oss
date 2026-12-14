@@ -74,6 +74,9 @@ export async function download(dir,{info,url},progress){
  if(total!==null&&Number(total)!==info.bytes){await r.body.cancel();throw Error('Incorrect size')}
  const hash=createHash('sha256')
  let bytes=0
+ const output=fs.createWriteStream(tmp,{flags:'wx',mode:0o600})
+ // Windows needs the handle closed even if the pipeline rejects before opening the file.
+ const closed=new Promise(resolve=>output.once('close',resolve))
  try{
   await pipeline(r.body,async function*(source){
    for await(const chunk of source){
@@ -83,11 +86,16 @@ export async function download(dir,{info,url},progress){
     hash.update(chunk)
     yield chunk
    }
-  },fs.createWriteStream(tmp,{flags:'wx',mode:0o600}))
+  },output)
+  await closed
   if(bytes!==info.bytes||hash.digest('hex')!==info.sha256)throw Error('Installer verification failed')
   fs.renameSync(tmp,file)
   return file
- }finally{fs.rmSync(tmp,{force:true})}
+ }finally{
+  output.destroy()
+  await closed
+  fs.rmSync(tmp,{force:true})
+ }
 }
 export function attachUpdates(app,root){
  const dir=path.join(root,'updates-v1'),disabled=path.join(dir,'disabled')

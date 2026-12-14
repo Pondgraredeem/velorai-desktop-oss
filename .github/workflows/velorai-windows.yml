@@ -68,7 +68,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release already exists. Preserving its signed metadata and matching installer."
+            exit 0
+          fi
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease \
             --title "Velorai Desktop for Windows x64 · $GITHUB_REF_NAME" \
-            --notes "Unsigned Windows beta. Open a workspace, sign in to Velorai, choose a model, review edits and use optional web tools. Model usage can incur charges. Close the app before upgrading. Check the installer against SHA256SUMS.txt. Web search and page reading are enabled by default for all models. Starting with alpha.5 the app checks for verified updates on GitHub and installs them on normal exit. Earlier versions require a one-time manual upgrade. [Code signing policy](https://github.com/Pondgraredeem/velorai-desktop-oss/blob/master/velorai/README.md#code-signing-policy) · [Privacy](https://velorai.lol/privacy)" \
+            --notes "Unsigned Windows beta. Open a workspace, sign in to Velorai, choose a model, review edits and use built-in web tools. Model usage can incur charges. Close the app before upgrading. Check the installer against SHA256SUMS.txt. Web search and page reading are enabled by default for all models. Starting with alpha.5 the app checks for verified updates on GitHub and installs them on normal exit. Earlier versions require a one-time manual upgrade. [Code signing policy](https://github.com/Pondgraredeem/velorai-desktop-oss/blob/master/velorai/README.md#code-signing-policy) · [Privacy](https://velorai.lol/privacy)" \
             Velorai-Desktop-Setup-x64.exe SHA256SUMS.txt
