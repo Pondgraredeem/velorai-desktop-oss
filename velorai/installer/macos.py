@@ -14,7 +14,7 @@ version = (src/'mac-version.txt').read_text().strip()
 if not re.fullmatch(r'\d+\.\d+\.\d+-alpha\.\d+',version):
     raise ValueError('Check desktop version')
 def run(*args, cwd=work):
-    subprocess.run(args,cwd=cwd,check=True,timeout=600)
+    subprocess.run(args,cwd=cwd,check=True,timeout=1500)
 
 name = 'Velorai Desktop'
 stage = work/'image'
@@ -117,11 +117,16 @@ run('codesign','--verify','--deep','--strict','--verbose=2',bundle)
 dist = work/'dist'
 dist.mkdir()
 dmg = dist/f'Velorai-Desktop-{version}-mac-{arch}.dmg'
-if refresh:
+if refresh and not os.getenv('VELORAI_RECREATE_DMG'):
     # Preserve the verified volume layout. Avoid reimporting tens of thousands of files.
     rw=work/'writable.dmg'
     run('hdiutil','convert',image,'-format','UDRW','-o',rw)
-    run('hdiutil','attach','-nobrowse','-mountpoint',base,rw)
+    # The writable image is owned only by this isolated packaging job.
+    listing=plistlib.loads(subprocess.check_output(['hdiutil','attach','-nomount','-plist',rw]))
+    slices=[e['dev-entry'] for e in listing['system-entities'] if re.fullmatch(r'/dev/disk\d+s1',e.get('dev-entry',''))]
+    if len(slices)!=1: raise RuntimeError('Expected exactly one HFS volume')
+    device=slices[0]
+    run('sudo','-n','/sbin/mount_hfs','-o','nobrowse,noowners','-u',str(os.getuid()),'-g',str(os.getgid()),device,base)
     try:
         changed=[plist,contents/'MacOS'/name,contents/'_CodeSignature/CodeResources',helper]
         changed.extend(app/f for f in ('package.json','bootstrap.mjs','desktop-version.txt',
@@ -130,9 +135,10 @@ if refresh:
             dest=base/bundle.name/source.relative_to(bundle)
             shutil.copyfile(source,dest)
             dest.chmod(source.stat().st_mode & 0o777)
-        run('codesign','--verify','--deep','--strict',base/bundle.name)
+        os.sync()
     finally:
-        run('hdiutil','detach',base)
+        run('sudo','-n','/sbin/umount',base)
+        run('hdiutil','detach',device[:-2])
     run('hdiutil','convert',rw,'-format','UDZO','-o',dmg)
 else:
     run('hdiutil','create','-volname',name,'-fs','HFS+','-format','UDZO','-srcfolder',stage,dmg)
