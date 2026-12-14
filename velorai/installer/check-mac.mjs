@@ -92,6 +92,8 @@ try{
   }
   globalThis.fetch=(url,options)=>{
    const target=new URL(url)
+   // The renderer loads its actual plugins and RPC from the app's local host.
+   if(target.protocol==='http:'&&target.hostname==='127.0.0.1')return fetchLocal(url,options)
    if(target.origin!=='https://velorai.lol')throw Error('Unexpected origin')
    return send(target.pathname,options?.body)
   }
