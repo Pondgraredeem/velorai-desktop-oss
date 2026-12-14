@@ -1,20 +1,20 @@
-name: Velorai macOS DMG
+name: Velorai macOS installation check
 on:
   workflow_dispatch:
   push:
-    branches: [build/mac-auto-alpha6]
+    branches: [build/mac-check-alpha6]
 permissions:
   contents: read
+  actions: read
 jobs:
   package:
     strategy:
       fail-fast: false
       matrix:
         include:
-          - os: macos-26-intel
+          - os: macos-26
             arch: arm64
-          - os: macos-26-intel
-            arch: x64
+            run: '49396588010'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     defaults:
@@ -27,28 +27,27 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24.22.3'
-      - uses: actions/setup-python@v5
+      - uses: actions/download-artifact@v4
         with:
-          python-version: '3.12'
-      - name: Fetch pinned macOS base image
-        run: |
-          mkdir -p "$RUNNER_TEMP/velorai"
-          curl -fsSL --retry 3 'https://github.com/Pondgraredeem/velorai-desktop-oss/releases/download/velorai-mac-v0.2.3-alpha.5/Velorai-Desktop-0.2.3-alpha.5-mac-${{ matrix.arch }}.dmg' -o "$RUNNER_TEMP/velorai/base.dmg"
-      - name: Refresh JS and package with the native runtime for this architecture
-        run: python -u -B installer/macos.py "$RUNNER_TEMP/velorai" "${{ matrix.arch }}" --from-alpha5
-      - name: Install using the packaged updater
-        run: node installer/check-swap.mjs "$RUNNER_TEMP/velorai" "${{ matrix.arch }}"
-      - uses: actions/upload-artifact@v4
-        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ matrix.run }}
           name: Velorai-Desktop-mac-${{ matrix.arch }}
-          compression-level: 0
-          if-no-files-found: error
-          path: ${{ runner.temp }}/velorai/dist/
-      - name: Test installed desktop with an isolated CI keychain
-        if: matrix.arch == 'x64'
-        timeout-minutes: 5
+          path: ${{ runner.temp }}/velorai/dist
+      - name: Check and install read-only disk image
         run: |
           npm ci --prefix scripts/browser-mcp --ignore-scripts --no-fund --no-audit
+          cd "$RUNNER_TEMP/velorai/dist"
+          shasum -a 256 --check *.dmg.sha256
+          mkdir -p "$RUNNER_TEMP/velorai/mnt"
+          hdiutil attach -nobrowse -readonly -mountpoint "$RUNNER_TEMP/velorai/mnt" *.dmg
+          mkdir -p "$HOME/Applications"
+          test ! -e "$HOME/Applications/Velorai Desktop.app"
+          ditto "$RUNNER_TEMP/velorai/mnt/Velorai Desktop.app" "$HOME/Applications/Velorai Desktop.app"
+          hdiutil detach "$RUNNER_TEMP/velorai/mnt"
+          codesign --verify --deep --strict "$HOME/Applications/Velorai Desktop.app"
+      - name: Test installed desktop with an isolated CI keychain
+        timeout-minutes: 5
+        run: |
           keychain="$RUNNER_TEMP/desktop-qa.keychain-db"
           pass="$(openssl rand -hex 24)"
           security create-keychain -p "$pass" "$keychain"
@@ -56,4 +55,4 @@ jobs:
           security default-keychain -d user -s "$keychain"
           security list-keychains -d user -s "$keychain"
           unset pass
-          node installer/check-mac.mjs "$RUNNER_TEMP/velorai/Velorai Desktop.app" "${{ matrix.arch }}"
+          node installer/check-mac.mjs "$HOME/Applications/Velorai Desktop.app" "${{ matrix.arch }}"
