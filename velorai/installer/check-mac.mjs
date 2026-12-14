@@ -50,6 +50,13 @@ await once(fixture,'listening')
 fixture.unref()
 const deadline=setTimeout(()=>{console.error("Mac test timed out");process.exit(1)},210000)
 const electron=await _electron.launch({executablePath,timeout:60000})
+const scrub=s=>s.replace(/(?:vlr_|Bearer |https?:\/\/)[^\s]+/gi,'[redacted]').slice(-420)
+electron.process().stderr.on('data',d=>{const s=String(d);if(/error|fail|missing|invalid|exception|denied/i.test(s)) console.error('Client:',scrub(s))})
+electron.on('window',w=>{
+ w.on('pageerror',e=>console.error('View:',scrub(e.message)))
+ w.on('framenavigated',frame=>{if(frame===w.mainFrame())console.log('Navigation:',w.url().split(/[?#]/)[0].slice(0,95))})
+ w.on('console',m=>{if(m.type()==='error')console.error('Console:',scrub(m.text()))})
+})
 try{
  const page=await electron.firstWindow({timeout:60000})
  page.setDefaultTimeout(25000)
@@ -74,7 +81,9 @@ try{
  assert.match(await page.locator('h1').innerText(),/Sign in/)
  console.log('Installed app, RU/EN connection and sign-in screens, web defaults OK',arch)
  // Exercise the packaged UI, native secure storage, host and tools against disposable data.
- await electron.evaluate(({shell},{origin,nonce})=>{
+ await electron.evaluate(({shell,dialog},{origin,nonce})=>{
+  dialog.showErrorBox=(title,body)=>console.error("Error box",title,body)
+  dialog.showMessageBox=async(...args)=>{const opt=args.at(-1);console.error("Dialog error",opt.message,opt.detail);return {response:opt.cancelId??0}}
   const send=(route,body)=>fetchLocal(origin+route,{method:'POST',headers:{'x-test':nonce},body})
   const fetchLocal=globalThis.fetch
   shell.openExternal=async url=>{
@@ -83,6 +92,8 @@ try{
   }
   globalThis.fetch=(url,options)=>{
    const target=new URL(url)
+   // The renderer loads its actual plugins and RPC from the app's local host.
+   if(target.protocol==='http:'&&target.hostname==='127.0.0.1')return fetchLocal(url,options)
    if(target.origin!=='https://velorai.lol')throw Error('Unexpected origin')
    return send(target.pathname,options?.body)
   }
@@ -91,9 +102,16 @@ try{
  await page.locator('#next').click()
  await page.locator('code').waitFor()
  console.log('Approval URL accepted')
- const main=electron.windows().find(w=>w!==page)||await electron.waitForEvent('window',{timeout:55000})
+ let main
+ for(let i=0;i<80;i++){
+  main=electron.windows().find(w=>w.url().startsWith('dsh-app://app/'))
+  if(main&&await main.locator('[contenteditable=true]').count())break
+  if(i%12===5)console.log('Waiting',electron.windows().map(w=>w.url().split(/[?#]/)[0].slice(0,85)))
+  await new Promise(resolve=>setTimeout(resolve,1000))
+ }
+ assert(main,'Main dsh-app page missing')
  console.log('Workspace opened')
- await main.locator('[contenteditable=true]').first().fill('CHECK_WEB_TOOLS',{timeout:90000})
+ await main.locator('[contenteditable=true]').first().fill('CHECK_WEB_TOOLS',{timeout:6000})
  console.log('Composer ready')
  await main.getByRole('button',{name:/^Send( message)?$/i}).first().click({timeout:15000})
  await main.getByText('WEB_FLOW_OK',{exact:false}).first().waitFor({timeout:60000})
@@ -101,7 +119,7 @@ try{
  console.log('Simulated browser approval, encrypted account, workspace, search and fetch OK',arch)
 } catch(e){
  console.error('Desktop test failed',e.message.slice(0,320))
- for(const w of electron.windows()) if(!w.isClosed())console.error((await w.locator('body').innerText({timeout:2000}).catch(()=>'' )).slice(-350))
+ for(const w of electron.windows()) if(!w.isClosed())console.error(w.url().split(/[?#]/)[0].slice(0,85),scrub((await w.locator('body').innerText({timeout:2000}).catch(()=>'' )).slice(-350)))
  throw e
 } finally {
  fixture.close()
