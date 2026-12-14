@@ -101,3 +101,20 @@ for(const scenario of ['modified on disk','abnormal exit','opt out','offline']){
   assert.equal(launches.length,0)
  })
 }
+for(const arch of ['x64','arm64'])test('Mac '+arch+' only accepts its own signed metadata, DMG and channel',async t=>{
+ const {data,dir}=sandbox(t)
+ const target='mac-'+arch,tag_name='velorai-mac-v'+version
+ const image='Velorai-Desktop-'+version+'-'+target+'.dmg'
+ const macInfo={...info,signature:sign('sha256',Buffer.from(['velorai-'+target+'-v1',version,info.bytes,sha256].join('\n')),{key:privateKey,padding:constants.RSA_PKCS1_PSS_PADDING,saltLength:32}).toString('base64')}
+ data.releases.push({tag_name,assets:[image,'velorai-'+target+'.json'].map(name=>({name,state:'uploaded'}))})
+ await assert.rejects(newest(undefined,publicKey,target))
+ data.metadata=macInfo
+ const mac=await newest(undefined,publicKey,target)
+ assert(mac.url.endsWith('/'+tag_name+'/'+image))
+ assert.throws(()=>checkSignature(macInfo,version,undefined,publicKey,'mac-'+(arch==='arm64'?'x64':'arm64')))
+ assert.throws(()=>checkSignature(macInfo,version))
+ assert.equal(await newest(version,publicKey,target),null)
+ const file=await download(dir,mac,()=>{})
+ assert.equal(path.extname(file),'.dmg')
+ assert.deepEqual(fs.readFileSync(file),binary)
+})

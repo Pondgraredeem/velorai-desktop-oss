@@ -24,7 +24,9 @@ globalThis.veloraiFirstRun=async()=>{
 }
 const trusted=wc=>wc.getURL().startsWith('dsh-app://app/')
 const css=['brand.css','interface.css'].map(file=>fs.readFileSync(new URL(file,import.meta.url),'utf8')).join('\n')
-const updates=!test&&process.platform==='win32'&&fs.existsSync(path.resolve(import.meta.dirname,'../Uninstall.exe'))?attachUpdates(app,root):null
+const mac=process.platform==='darwin'&&app.isPackaged&&['arm64','x64'].includes(process.arch)
+const win=process.platform==='win32'&&fs.existsSync(path.resolve(import.meta.dirname,'../Uninstall.exe'))
+const updates=!test&&(mac||win)?attachUpdates(app,root,mac?'mac-'+process.arch:'win-x64'):null
 const profile=profileCache(loadProfile)
 let refreshTimer
 async function refresh(){

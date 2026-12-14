@@ -6,9 +6,10 @@ def stage_client(src, app, version, runtime):
     for name in ('LICENSE','LICENSE-DeepSeek','package.json','about.css','about.js','account.mjs',
                  'brand.css','brand.cjs','catalog.json','first-run.mjs','interface.css','landscape.js',
                  'mcp-catalog.json','preferences.mjs','profile-view.cjs','profile.mjs','settings-view.cjs',
-                 'velorai.mjs','updates.mjs','update-key.pem','desktop-version.txt',
+                 'velorai.mjs','updates.mjs','mac-update.mjs','update-key.pem','desktop-version.txt',
                  'web-tools.mjs','welcome-preload.cjs','welcome.css','welcome.html','welcome.js'):
         shutil.copy2(src/name, app/name)
+    (app/'desktop-version.txt').write_text(version+'\n', encoding='ascii')
     pkg=app/'package.json'
     pkg.write_text(json.dumps({**json.loads(pkg.read_text()),'version':version,'productName':'Velorai Desktop'}),encoding='utf8')
     for name in ('lib','renderer','resources','scripts/node-bin','scripts/browser-mcp','node_modules'):
@@ -18,6 +19,9 @@ def stage_client(src, app, version, runtime):
                 skip.add('electron')
             return skip | {n for n in names if n.endswith(('.map','.d.ts','.d.cts','.d.mts'))}
         shutil.copytree(src/name, app/name, ignore=ignore)
+    stage_bootstrap(src,app,runtime)
+
+def stage_bootstrap(src,app,runtime):
     boot = (src/'bootstrap.mjs').read_text(encoding='utf8')
     for old,new in [
         ("const test=process.argv.includes('--velorai-local-test')","const test=false"),
