@@ -103,7 +103,7 @@ await tree.verifyDesktopRuntime(root,version,target)
 # Never alter the separate, inventoried JS/runtime trees under Resources.
 frameworks=contents/'Frameworks'
 macho={bytes.fromhex(x) for x in ('cffaedfe','feedfacf','cafebabe','cafebabf','cefaedfe','feedface')}
-for nested in sorted(frameworks.rglob('*'),key=lambda p:len(p.parts),reverse=True):
+for nested in ([] if refresh else sorted(frameworks.rglob('*'),key=lambda p:len(p.parts),reverse=True)):
     if nested.is_symlink(): continue
     if nested.is_file():
         with nested.open('rb') as binary:
@@ -117,7 +117,25 @@ run('codesign','--verify','--deep','--strict','--verbose=2',bundle)
 dist = work/'dist'
 dist.mkdir()
 dmg = dist/f'Velorai-Desktop-{version}-mac-{arch}.dmg'
-run('hdiutil','create','-volname',name,'-fs','HFS+','-format','UDZO','-srcfolder',stage,dmg)
+if refresh:
+    # Preserve the verified volume layout. Avoid reimporting tens of thousands of files.
+    rw=work/'writable.dmg'
+    run('hdiutil','convert',image,'-format','UDRW','-o',rw)
+    run('hdiutil','attach','-nobrowse','-mountpoint',base,rw)
+    try:
+        changed=[plist,contents/'MacOS'/name,contents/'_CodeSignature/CodeResources',helper]
+        changed.extend(app/f for f in ('package.json','bootstrap.mjs','desktop-version.txt',
+            'updates.mjs','mac-update.mjs','desktop-runtime.json'))
+        for source in changed:
+            dest=base/bundle.name/source.relative_to(bundle)
+            shutil.copyfile(source,dest)
+            dest.chmod(source.stat().st_mode & 0o777)
+        run('codesign','--verify','--deep','--strict',base/bundle.name)
+    finally:
+        run('hdiutil','detach',base)
+    run('hdiutil','convert',rw,'-format','UDZO','-o',dmg)
+else:
+    run('hdiutil','create','-volname',name,'-fs','HFS+','-format','UDZO','-srcfolder',stage,dmg)
 run('hdiutil','verify',dmg)
 mount=work/'mounted'
 mount.mkdir()
