@@ -1,5 +1,6 @@
 """Shared release allowlist. Exclude dev fixtures, npm shims and Electron itself."""
 import json, shutil
+from pathlib import Path
 
 def stage_client(src, app, version, runtime):
     for name in ('LICENSE','LICENSE-DeepSeek','package.json','about.css','about.js','account.mjs',

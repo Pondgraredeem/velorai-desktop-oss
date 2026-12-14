@@ -1,8 +1,16 @@
 # Velorai Desktop
 
-Velorai Desktop is a Windows coding assistant based on [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness/tree/da0d9842537f4ce472691d53ad9467eaa5a0b0a8). Open a project, choose a model, review edits and decide which commands the assistant may run. The interface supports English and Russian.
+Velorai Desktop is a coding assistant for Windows and macOS based on [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness/tree/da0d9842537f4ce472691d53ad9467eaa5a0b0a8). Open a project, choose a model, review edits and decide which commands the assistant may run. The interface supports English and Russian.
 
 This independent beta integrates with the [Velorai API](https://velorai.lol/). Model requests may incur charges. The desktop client is distributed under the MIT license. The hosted service and its credentials are separate.
+
+## macOS testing
+
+Choose `mac-arm64.dmg` for Apple Silicon or `mac-x64.dmg` for Intel. Verify the SHA-256 against the companion checksum. Mount the disk image, drag **Velorai Desktop** to **Applications**, eject the image and launch the installed copy. Sign in through the browser. The app keeps its profile under `~/Library/Application Support/Velorai Desktop Beta` and uses Electron secure storage for the service credential. Search and page reading are enabled across the model catalog. When used, queries or URLs go through Velorai to DeepSeek.
+
+The Mac test builds use ad hoc signing. There is no Apple Developer ID or notarization, so macOS may block them. Model metadata refreshes at startup. Application upgrades on macOS currently require replacing the app from a newer DMG. Quit the old app before replacing it.
+
+The `Velorai macOS DMG` workflow builds both native architectures from a clean checkout. It checks the bundled interpreters, signs the app locally, mounts the DMG and runs the installed copy in a fresh macOS account. The integration test uses disposable data and simulated authentication. No service credentials are required.
 
 ## Build on Windows x64
 
@@ -41,7 +49,7 @@ The public key in `update-key.pem` authenticates the update manifest. Windows Au
 
 ## Code signing policy
 
-Current Velorai beta builds are unsigned. We are preparing an application to SignPath Foundation. No signing approval or endorsement is claimed. Verify the source and build instructions before running a beta. The [repository owner](https://github.com/Pondgraredeem) maintains this fork, reviews external changes and is responsible for approving future signing requests individually. Only Velorai builds from this repository are intended for signing. See the [Velorai privacy policy](https://velorai.lol/privacy) and the [DeepSeek privacy policy](https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html) for the optional web service. The upstream publisher's signature covers its own releases only.
+Windows beta builds currently have no Authenticode signature. The macOS test build has an ad hoc signature only. No signing approval or endorsement is claimed. Verify the source and build instructions before running a beta. The [repository owner](https://github.com/Pondgraredeem) maintains this fork, reviews external changes and is responsible for approving future signing requests individually. Only Velorai builds from this repository are intended for signing. See the [Velorai privacy policy](https://velorai.lol/privacy) and the [DeepSeek privacy policy](https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html) for the optional web service. The upstream publisher's signature covers its own releases only.
 
 ## Attribution
 
