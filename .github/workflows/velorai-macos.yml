@@ -1,10 +1,11 @@
-name: Velorai macOS DMG
+name: Velorai macOS installation check
 on:
   workflow_dispatch:
   push:
-    branches: [build/macos-alpha5]
+    branches: [build/mac-check-alpha5]
 permissions:
   contents: read
+  actions: read
 jobs:
   package:
     strategy:
@@ -13,8 +14,10 @@ jobs:
         include:
           - os: macos-26
             arch: arm64
+            run: '49383155634'
           - os: macos-26-intel
             arch: x64
+            run: '49386068372'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     defaults:
@@ -27,37 +30,22 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24.22.3'
-      - uses: actions/setup-python@v5
+      - uses: actions/download-artifact@v4
         with:
-          python-version: '3.12'
-      - uses: actions/cache@v4
-        with:
-          path: |
-            ~/.npm
-            ~/Library/Caches/electron
-            ${{ runner.temp }}/velorai/downloads
-          key: velorai-mac-${{ matrix.arch }}-${{ hashFiles('velorai/**/package-lock.json','scripts/primary-runtime/lock.json') }}
-      - name: Install pinned dependencies
-        run: |
-          test "$(node -p process.arch)" = "${{ matrix.arch }}"
-          npm ci --ignore-scripts --no-fund --no-audit
-          npm ci --prefix scripts/browser-mcp --ignore-scripts --no-fund --no-audit
-          npm ci --prefix installer --ignore-scripts --no-fund --no-audit
-          node node_modules/electron/install.js
-      - name: Check client and build native assets
-        run: |
-          node --test preferences-test.mjs profile-test.mjs web-tools-test.mjs catalog-test.mjs updates-test.mjs
-          node build.mjs
-      - name: Prepare and test native runtimes
-        run: node installer/runtime.mjs "$RUNNER_TEMP/velorai"
-      - name: Package disk image, install and verify signatures
-        run: python -u -B installer/macos.py "$RUNNER_TEMP/velorai" "${{ matrix.arch }}"
-      - uses: actions/upload-artifact@v4
-        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ matrix.run }}
           name: Velorai-Desktop-mac-${{ matrix.arch }}
-          compression-level: 0
-          if-no-files-found: error
-          path: ${{ runner.temp }}/velorai/dist/
+          path: ${{ runner.temp }}/velorai/dist
+      - name: Check and install read-only disk image
+        run: |
+          npm ci --prefix scripts/browser-mcp --ignore-scripts --no-fund --no-audit
+          cd "$RUNNER_TEMP/velorai/dist"
+          shasum -a 256 --check *.dmg.sha256
+          mkdir -p "$RUNNER_TEMP/velorai/mnt"
+          hdiutil attach -nobrowse -readonly -mountpoint "$RUNNER_TEMP/velorai/mnt" *.dmg
+          ditto "$RUNNER_TEMP/velorai/mnt/Velorai Desktop.app" "$RUNNER_TEMP/velorai/Velorai Desktop.app"
+          hdiutil detach "$RUNNER_TEMP/velorai/mnt"
+          codesign --verify --deep --strict "$RUNNER_TEMP/velorai/Velorai Desktop.app"
       - name: Test installed desktop with an isolated CI keychain
         timeout-minutes: 5
         run: |
