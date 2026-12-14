@@ -4,6 +4,9 @@ import {pathToFileURL} from 'node:url'
 import {createRequire} from 'node:module'
 import {execFileSync} from 'node:child_process'
 import assert from 'node:assert/strict'
+import http from 'node:http'
+import {once} from 'node:events'
+import {randomUUID} from 'node:crypto'
 const { _electron }=createRequire(new URL('../scripts/browser-mcp/package.json',import.meta.url))('playwright-core')
 const [bundle,arch]=process.argv.slice(2)
 assert.equal(process.platform,'darwin')
@@ -15,6 +18,30 @@ const version=JSON.parse(fs.readFileSync('package.json')).version
 await tree.verifyDesktopRuntime(app,version)
 assert.equal(execFileSync(path.join(resources,'runtime/primary-runtime/dependencies/node/bin/node'),['-p','process.arch'],{encoding:'utf8'}).trim(),arch)
 assert(!/webAllowed|web-enabled|LOCALAPPDATA|node_modules\/electron\/dist/.test(fs.readFileSync(path.join(app,'bootstrap.mjs'),'utf8')))
+// Test only on a fresh CI runner. This local fixture is never copied into the app.
+if(process.env.GITHUB_ACTIONS!=='true')throw Error('Use an isolated macOS runner')
+process.env.VLR_TEST_WEB='1'
+process.env.VLR_TEST_LANG='en'
+const {mock,auth,mockWeb}=await import('../mock.mjs')
+const nonce=randomUUID()
+const fixture=http.createServer(async(req,res)=>{
+ try{
+  if(req.headers['x-test']!==nonce){res.writeHead(403);res.end();return}
+  const chunks=[]
+  for await(const part of req)chunks.push(part)
+  const data=JSON.parse(Buffer.concat(chunks).toString()||'{}')
+  const json=async value=>{const result=await value;res.setHeader('content-type','application/json');res.end(JSON.stringify(result??{}))}
+  if(req.url==='/browser')return await json(auth.open(data.url))
+  if(req.url.startsWith('/api/desktop/auth/'))return await json(auth.api(req.url,data))
+  if(req.url==='/api/ide-auth/profile')return await json(auth.profile())
+  if(req.url==='/v1/chat/completions')return mock(data,res)
+  if(req.url.startsWith('/v1/tools/'))return mockWeb(req.url,data,res)
+  res.writeHead(404);res.end()
+ }catch(e){console.error('Fixture error',e.message);res.writeHead(500);res.end()}
+})
+fixture.listen(0,'127.0.0.1')
+await once(fixture,'listening')
+fixture.unref()
 const electron=await _electron.launch({executablePath,timeout:60000})
 try{
  const page=await electron.firstWindow({timeout:60000})
@@ -39,4 +66,33 @@ try{
  await page.locator('#options .info').waitFor()
  assert.match(await page.locator('h1').innerText(),/Sign in/)
  console.log('Installed app, RU/EN connection and sign-in screens, web defaults OK',arch)
-}finally{await electron.close()}
+ // Exercise the packaged UI, native secure storage, host and tools against disposable data.
+ await electron.evaluate(({shell},{origin,nonce})=>{
+  const send=(route,body)=>fetchLocal(origin+route,{method:'POST',headers:{'x-test':nonce},body})
+  const fetchLocal=globalThis.fetch
+  shell.openExternal=async url=>{
+   const response=await send('/browser',JSON.stringify({url}))
+   if(!response.ok)throw Error('Authorization URL failed')
+  }
+  globalThis.fetch=(url,options)=>{
+   const target=new URL(url)
+   if(target.origin!=='https://velorai.lol')throw Error('Unexpected origin')
+   return send(target.pathname,options?.body)
+  }
+ },{origin:'http://127.0.0.1:'+fixture.address().port,nonce})
+ const opening=electron.waitForEvent('window',{timeout:90000})
+ await page.locator('#next').click()
+ await page.locator('code').waitFor()
+ const main=await opening
+ await main.locator('[contenteditable=true]').first().fill('CHECK_WEB_TOOLS',{timeout:90000})
+ await main.getByRole('button',{name:/^Send( message)?$/i}).first().click({timeout:15000})
+ await main.getByText('WEB_FLOW_OK',{exact:false}).first().waitFor({timeout:60000})
+ assert(!fs.readFileSync(path.join(home,'velorai-login.json'),'utf8').includes('vlr_'))
+ console.log('Simulated browser approval, encrypted account, workspace, search and fetch OK',arch)
+} catch(e){
+ for(const w of electron.windows()) if(!w.isClosed())console.error((await w.locator('body').innerText({timeout:2000}).catch(()=>'' )).slice(-350))
+ throw e
+} finally {
+ fixture.close()
+ await electron.evaluate(({app})=>app.exit(0)).catch(()=>{})
+}
