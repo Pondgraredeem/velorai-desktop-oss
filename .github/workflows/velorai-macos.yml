@@ -12,12 +12,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-26
+          - os: macos-15
             arch: arm64
             run: '49383155634'
-          - os: macos-26-intel
-            arch: x64
-            run: '49386068372'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     defaults:
