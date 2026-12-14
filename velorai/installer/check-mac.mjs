@@ -30,9 +30,15 @@ const fixture=http.createServer(async(req,res)=>{
   const chunks=[]
   for await(const part of req)chunks.push(part)
   const data=JSON.parse(Buffer.concat(chunks).toString()||'{}')
+  console.log("Fixture request",req.url.split("?")[0])
   const json=async value=>{const result=await value;res.setHeader('content-type','application/json');res.end(JSON.stringify(result??{}))}
   if(req.url==='/browser')return await json(auth.open(data.url))
-  if(req.url.startsWith('/api/desktop/auth/'))return await json(auth.api(req.url,data))
+  if(req.url.startsWith('/api/desktop/auth/')){
+   let reply=await auth.api(req.url,data)
+   // Resolve simulated approval without making ten real three-second polls.
+   for(let i=0;i<10&&reply.status==='pending';i++)reply=await auth.api(req.url,data)
+   return await json(reply)
+  }
   if(req.url==='/api/ide-auth/profile')return await json(auth.profile())
   if(req.url==='/v1/chat/completions')return mock(data,res)
   if(req.url.startsWith('/v1/tools/'))return mockWeb(req.url,data,res)
@@ -42,6 +48,7 @@ const fixture=http.createServer(async(req,res)=>{
 fixture.listen(0,'127.0.0.1')
 await once(fixture,'listening')
 fixture.unref()
+const deadline=setTimeout(()=>{console.error("Mac test timed out");process.exit(1)},210000)
 const electron=await _electron.launch({executablePath,timeout:60000})
 try{
  const page=await electron.firstWindow({timeout:60000})
@@ -80,19 +87,27 @@ try{
    return send(target.pathname,options?.body)
   }
  },{origin:'http://127.0.0.1:'+fixture.address().port,nonce})
- const opening=electron.waitForEvent('window',{timeout:90000})
+ console.log('Opening the simulated sign-in flow')
  await page.locator('#next').click()
  await page.locator('code').waitFor()
- const main=await opening
+ console.log('Approval URL accepted')
+ const main=electron.windows().find(w=>w!==page)||await electron.waitForEvent('window',{timeout:55000})
+ console.log('Workspace opened')
  await main.locator('[contenteditable=true]').first().fill('CHECK_WEB_TOOLS',{timeout:90000})
+ console.log('Composer ready')
  await main.getByRole('button',{name:/^Send( message)?$/i}).first().click({timeout:15000})
  await main.getByText('WEB_FLOW_OK',{exact:false}).first().waitFor({timeout:60000})
  assert(!fs.readFileSync(path.join(home,'velorai-login.json'),'utf8').includes('vlr_'))
  console.log('Simulated browser approval, encrypted account, workspace, search and fetch OK',arch)
 } catch(e){
+ console.error('Desktop test failed',e.message.slice(0,320))
  for(const w of electron.windows()) if(!w.isClosed())console.error((await w.locator('body').innerText({timeout:2000}).catch(()=>'' )).slice(-350))
  throw e
 } finally {
  fixture.close()
- await electron.evaluate(({app})=>app.exit(0)).catch(()=>{})
+ await Promise.race([electron.evaluate(({app})=>app.exit(0)).catch(()=>{}),new Promise(resolve=>setTimeout(resolve,3000))])
+ clearTimeout(deadline)
+ if(electron.process().exitCode===null)electron.process().kill('SIGTERM')
 }
+console.log('Installed copy check complete')
+process.exit(0)

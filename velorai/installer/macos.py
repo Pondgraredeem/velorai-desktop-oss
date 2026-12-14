@@ -12,7 +12,7 @@ version = (src/'desktop-version.txt').read_text().strip()
 if not re.fullmatch(r'\d+\.\d+\.\d+-alpha\.\d+',version):
     raise ValueError('Check desktop version')
 def run(*args, cwd=work):
-    subprocess.run(args,cwd=cwd,check=True)
+    subprocess.run(args,cwd=cwd,check=True,timeout=600)
 
 name = 'Velorai Desktop'
 stage = work/'image'
@@ -99,4 +99,3 @@ with dmg.open('rb') as f:
     digest=hashlib.file_digest(f,'sha256').hexdigest()
 (dist/(dmg.name+'.sha256')).write_text(digest+'  '+dmg.name+'\n')
 print(digest,dmg.name,dmg.stat().st_size)
-run('node',src/'installer/check-mac.mjs',installed,arch,cwd=src)

@@ -50,12 +50,22 @@ jobs:
           node build.mjs
       - name: Prepare and test native runtimes
         run: node installer/runtime.mjs "$RUNNER_TEMP/velorai"
-      - name: Package disk image and test installed application
+      - name: Package disk image, install and verify signatures
         run: python -u -B installer/macos.py "$RUNNER_TEMP/velorai" "${{ matrix.arch }}"
       - uses: actions/upload-artifact@v4
-        if: always()
         with:
           name: Velorai-Desktop-mac-${{ matrix.arch }}
           compression-level: 0
-          if-no-files-found: warn
+          if-no-files-found: error
           path: ${{ runner.temp }}/velorai/dist/
+      - name: Test installed desktop with an isolated CI keychain
+        timeout-minutes: 5
+        run: |
+          keychain="$RUNNER_TEMP/desktop-qa.keychain-db"
+          pass="$(openssl rand -hex 24)"
+          security create-keychain -p "$pass" "$keychain"
+          security unlock-keychain -p "$pass" "$keychain"
+          security default-keychain -d user -s "$keychain"
+          security list-keychains -d user -s "$keychain"
+          unset pass
+          node installer/check-mac.mjs "$RUNNER_TEMP/velorai/Velorai Desktop.app" "${{ matrix.arch }}"
