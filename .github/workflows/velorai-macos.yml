@@ -1,0 +1,53 @@
+name: Velorai macOS DMG
+on:
+  workflow_dispatch:
+  push:
+    branches: [build/macos-alpha5]
+permissions:
+  contents: read
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            arch: arm64
+          - os: macos-15-intel
+            arch: x64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: velorai
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned dependencies
+        run: |
+          test "$(node -p process.arch)" = "${{ matrix.arch }}"
+          npm ci --ignore-scripts --no-fund --no-audit
+          npm ci --prefix scripts/browser-mcp --ignore-scripts --no-fund --no-audit
+          npm ci --prefix installer --ignore-scripts --no-fund --no-audit
+          node node_modules/electron/install.js
+      - name: Check client and build native assets
+        run: |
+          node --test preferences-test.mjs profile-test.mjs web-tools-test.mjs catalog-test.mjs updates-test.mjs
+          node build.mjs
+      - name: Prepare and test native runtimes
+        run: node installer/runtime.mjs "$RUNNER_TEMP/velorai"
+      - name: Package disk image and test installed application
+        run: python -u -B installer/macos.py "$RUNNER_TEMP/velorai" "${{ matrix.arch }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Velorai-Desktop-mac-${{ matrix.arch }}
+          compression-level: 0
+          if-no-files-found: error
+          path: ${{ runner.temp }}/velorai/dist/
