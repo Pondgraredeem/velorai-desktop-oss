@@ -2,7 +2,7 @@ name: Velorai macOS DMG
 on:
   workflow_dispatch:
   push:
-    branches: [build/mac-auto-alpha6]
+    branches: [build/mac-intel-clean6]
 permissions:
   contents: read
 jobs:
@@ -14,6 +14,8 @@ jobs:
           - os: macos-26-intel
             arch: x64
     runs-on: ${{ matrix.os }}
+    env:
+      VELORAI_RECREATE_DMG: '1'
     timeout-minutes: 50
     defaults:
       run:
