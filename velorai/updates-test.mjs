@@ -10,8 +10,17 @@ import childProcess from 'node:child_process'
 import {pathToFileURL} from 'node:url'
 const {publicKey,privateKey}=generateKeyPairSync('rsa',{modulusLength:2048})
 const moduleURL=pathToFileURL(path.resolve(process.env.VELORAI_TEST_UPDATES||path.join(import.meta.dirname,'updates.mjs'))).href
+const macRuns=[]
 const hooks=registerHooks({load(url,c,next){
  const r=next(url,c)
+ if(url===new URL('./mac-update.mjs',moduleURL).href){
+  // The actual disk image and swap are exercised separately on macOS.
+  globalThis.testMacRuns=macRuns
+  return {...r,source:`
+   export const macLocation=app=>app.installDir
+   export const prepareMac=async(...args)=>{globalThis.testMacRuns.push(['prepare',...args]);return {stage:'verified'}}
+   export const installMac=(...args)=>globalThis.testMacRuns.push(['install',...args])`}
+ }
  if(url!==moduleURL)return r
  // Only replace the trust anchor with the disposable test key.
  return {...r,source:r.source.toString().replace("fs.readFileSync(new URL('./update-key.pem',import.meta.url))",JSON.stringify(publicKey.export({type:'spki',format:'pem'})))}
@@ -117,4 +126,24 @@ for(const arch of ['x64','arm64'])test('Mac '+arch+' only accepts its own signed
  const file=await download(dir,mac,()=>{})
  assert.equal(path.extname(file),'.dmg')
  assert.deepEqual(fs.readFileSync(file),binary)
+ const app=Object.assign(new EventEmitter(),{installDir:'/Applications/Velorai Desktop.app',whenReady:()=>new Promise(()=>{})})
+ macRuns.length=0
+ const menu=attachUpdates(app,dir,target)
+ assert.equal(menu(true)[1].checked,true)
+ await menu(true)[2].click()
+ assert.equal(macRuns.length,1)
+ assert.equal(macRuns[0][0],'prepare')
+ assert.equal(macRuns[0].at(-1),arch)
+ assert.match(menu(true)[2].label,/installs on exit/)
+ app.emit('before-quit')
+ assert.equal(macRuns.length,1)
+ app.emit('quit',{},0)
+ assert.deepEqual(macRuns[1].slice(0,3),['install',app.installDir,{stage:'verified'}])
+})
+test('running from a disk image cannot initiate replacement',t=>{
+ const {dir,requests}=sandbox(t)
+ const app=new EventEmitter()
+ const menu=attachUpdates(app,dir,'mac-arm64')
+ assert.match(menu(true)[1].label,/Applications/)
+ assert.equal(requests.length,0)
 })

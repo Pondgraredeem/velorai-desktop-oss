@@ -8,9 +8,13 @@ This independent beta integrates with the [Velorai API](https://velorai.lol/). M
 
 Choose `mac-arm64.dmg` for Apple Silicon or `mac-x64.dmg` for Intel. Verify the SHA-256 against the companion checksum. Mount the disk image, drag **Velorai Desktop** to **Applications**, eject the image and launch the installed copy. Sign in through the browser. The app keeps its profile under `~/Library/Application Support/Velorai Desktop Beta` and uses Electron secure storage for the service credential. Search and page reading are enabled across the model catalog. When used, queries or URLs go through Velorai to DeepSeek.
 
-The Mac test builds use ad hoc signing. There is no Apple Developer ID or notarization, so macOS may block them. Model metadata refreshes at startup. Application upgrades on macOS currently require replacing the app from a newer DMG. Quit the old app before replacing it.
+The Mac test builds use ad hoc signing. There is no Apple Developer ID or notarization, so macOS may block them. Model metadata refreshes at startup. Mac Alpha 5 requires a one-time manual upgrade. Quit with Command-Q and replace it with Alpha 6 in /Applications or ~/Applications. Use a user-owned copy in a writable folder on the same volume as the profile. Do not run directly from a disk image.
 
-The `Velorai macOS DMG` workflow builds both native architectures from a clean checkout. It checks the bundled interpreters, signs the app locally, mounts the DMG and runs the installed copy in a fresh macOS account. The integration test uses disposable data and simulated authentication. No service credentials are required.
+From Mac Alpha 6, automatic updates default to on. Check the account menu for progress or to opt out. On launch and every four hours, the app checks public GitHub prereleases. It accepts a newer version only with a valid RSA-PSS signature binding its Mac architecture, version, byte count and SHA-256. It stages the app in the user profile and verifies the bundle before atomic replacement on normal quit. No forced restart. The previous bundle stays in the staging slot until the next update. macOS may still require permission.
+
+For maintainers, set mac-version.txt, verify both DMGs and their checksums, and run installer/sign-mac.ps1 -Directory <verified-folder> on the signing workstation. Publish each DMG, its checksum and velorai-mac-{arch}.json together in a velorai-mac-v{version} GitHub release. The private key never belongs in the repository or a CI job.
+
+The Alpha 6 workflow reuses pinned Alpha 5 native runtimes. It builds a universal swap helper, refreshes the app resources, verifies each DMG and exercises the updater against an installed copy on Intel macOS. The Intel UI smoke test uses simulated authentication. No service credentials are required.
 
 ## Build on Windows x64
 
