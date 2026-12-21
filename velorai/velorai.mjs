@@ -61,23 +61,38 @@ async function loadModels(home){
   catch{return bundled}
  }
 }
-// Only edit the managed models node. Preserve the desktop profile, other
+// Only edit managed provider defaults. Preserve the desktop profile, other
 // providers, comments, and the original !!js runtime binding byte for byte.
+const retryPolicy={mode:'normal',retryableCodes:['EMPTY_RESPONSE','INVALID_TOOL_ARGUMENTS','RATE_LIMIT','SERVER','TRANSPORT']}
+const retryPolicyLine=`retryPolicy: ${JSON.stringify(retryPolicy)}`
 function updateModels(file,list){
  const source=fs.readFileSync(file,'utf8')
  if(!source.includes('# Velorai managed defaults.'))return
- function modelsNode(text){
+ function managedProvider(text){
   const doc=parseDocument(text)
   if(doc.errors.length||!isSeq(doc.contents))return
   const provider=doc.contents.items.findLast(i=>i?.get?.('id')==='llm-pi-ai')?.getIn(['config','providers','velorai'])
   if(provider?.get?.('apiKeyEnv')!=='VELORAI_SESSION'||provider.get('baseURL')!=='process.env.VELORAI_LOCAL_URL')return
-  return provider.get('models')
+  return provider
  }
- const node=modelsNode(source)
- if(!isSeq(node)||isDeepStrictEqual(node.toJSON(),list))return
+ const provider=managedProvider(source)
+ const modelKey=provider?.items.find(pair=>pair.key?.value==='models')?.key
+ const node=provider?.get('models')
+ if(!isSeq(node)||!modelKey?.range)return
  const [start,end]=node.range
- const next=source.slice(0,start)+JSON.stringify(list)+source.slice(end)
- if(!isDeepStrictEqual(modelsNode(next)?.toJSON(),list))throw Error('Invalid catalog patch')
+ let next=isDeepStrictEqual(node.toJSON(),list)?source:source.slice(0,start)+JSON.stringify(list)+source.slice(end)
+ const migratePolicy=!provider.has('retryPolicy')
+ if(migratePolicy){
+  const [keyStart]=modelKey.range
+  const indent=source.slice(source.lastIndexOf('\n',keyStart-1)+1,keyStart)
+  if(!/^ +$/.test(indent))throw Error('Invalid managed provider indentation')
+  const newline=source.includes('\r\n')?'\r\n':'\n'
+  next=next.slice(0,keyStart)+retryPolicyLine+newline+indent+next.slice(keyStart)
+ }
+ if(next===source)return
+ const updated=managedProvider(next)
+ if(!isDeepStrictEqual(updated?.get('models')?.toJSON(),list)||
+    (migratePolicy&&!isDeepStrictEqual(updated?.get('retryPolicy')?.toJSON(),retryPolicy)))throw Error('Invalid managed provider patch')
  if(!fs.existsSync(file+'.before-catalog'))fs.writeFileSync(file+'.before-catalog',source,{flag:'wx',mode:0o600})
  atomic(file,next)
 }
@@ -138,6 +153,7 @@ export async function setup(home,{mock,mockWeb}={}){
         api: openai-completions
         apiKeyEnv: VELORAI_SESSION
         baseURL: !!js "process.env.VELORAI_LOCAL_URL"
+        ${retryPolicyLine}
         models: ${JSON.stringify(list)}
 ${mock?'- id: workspace-controller\n  config:\n    documentsDirectory: '+JSON.stringify(testDocs):''}
 `

@@ -5,6 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import {EventEmitter} from 'node:events'
 import {registerHooks} from 'node:module'
+import {parseDocument} from 'yaml'
 import {desktopPreferences,managedCatalog} from './preferences.mjs'
 import bundled from './catalog.json' with {type:'json'}
 
@@ -86,6 +87,23 @@ test('fresh install without network or valid cache still starts',async t=>{
  const f=fixture(t)
  fs.writeFileSync(path.join(f.home,'velorai-models-v1.json'),'{')
  assert.deepEqual((await f.boot(null)).map(m=>m.id),bundled.map(m=>m.id))
+})
+test('adds the timeout policy to an existing install even when its catalog is current',async t=>{
+ const f=fixture(t)
+ await f.boot([row])
+ const installed=fs.readFileSync(f.global,'utf8')
+ const policy=source=>parseDocument(source).getIn([0,'config','providers','velorai','retryPolicy'])?.toJSON()
+ const expected={mode:'normal',retryableCodes:['EMPTY_RESPONSE','INVALID_TOOL_ARGUMENTS','RATE_LIMIT','SERVER','TRANSPORT']}
+ assert.deepEqual(policy(installed),expected)
+ const legacy=installed.replace(/^ *retryPolicy: .*\r?\n/m,'')
+ fs.writeFileSync(f.global,legacy)
+ await f.boot([row])
+ const migrated=fs.readFileSync(f.global,'utf8')
+ assert.deepEqual(policy(migrated),expected)
+ assert.equal(migrated.replace(/^ *retryPolicy: .*\r?\n/m,''),legacy)
+ assert.equal(fs.readFileSync(f.global+'.before-catalog','utf8'),legacy)
+ await f.boot([row])
+ assert.equal(fs.readFileSync(f.global,'utf8'),migrated)
 })
 test('respects a user-managed provider file',async t=>{
  const f=fixture(t)

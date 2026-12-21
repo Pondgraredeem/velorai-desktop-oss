@@ -8,6 +8,7 @@ import path from 'node:path'
 import {registerHooks,syncBuiltinESMExports} from 'node:module'
 import childProcess from 'node:child_process'
 import {pathToFileURL} from 'node:url'
+import semver from 'semver'
 const {publicKey,privateKey}=generateKeyPairSync('rsa',{modulusLength:2048})
 const moduleURL=pathToFileURL(path.resolve(process.env.VELORAI_TEST_UPDATES||path.join(import.meta.dirname,'updates.mjs'))).href
 const hooks=registerHooks({load(url,c,next){
@@ -19,7 +20,7 @@ const hooks=registerHooks({load(url,c,next){
 const {checkSignature,newest,download,attachUpdates}=await import(moduleURL)
 hooks.deregister()
 const binary=Buffer.from('fixture')
-const version='0.2.3-alpha.6'
+const version=semver.inc(fs.readFileSync(new URL('./desktop-version.txt',moduleURL),'utf8').trim(),'prerelease')
 const sha256=createHash('sha256').update(binary).digest('hex')
 const signature=sign('sha256',Buffer.from(['velorai-win-x64-v1',version,binary.length,sha256].join('\n')),{key:privateKey,padding:constants.RSA_PKCS1_PSS_PADDING,saltLength:32}).toString('base64')
 const info={version,bytes:binary.length,sha256,signature}
